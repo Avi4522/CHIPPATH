@@ -1,115 +1,148 @@
-import { CAREER_MAP, SKILL_KEYS, SKILL_LABELS } from '../data/careers';
+import { CAREER_MAP } from '../data/careers';
 import { ROADMAP_TEMPLATES } from '../data/roadmaps';
+import { SKILL_MAP } from '../data/skills';
 import {
   GeneratedRoadmap,
   GeneratedRoadmapPhase,
   GeneratedRoadmapTopic,
   RoadmapConfig,
-  SkillKey,
   SkillRatings,
-  TopicAdaptation,
+  TopicStatusTag,
 } from '../types';
 
 export function generateRoadmap(
   config: RoadmapConfig,
-  skills: SkillRatings
+  skills: SkillRatings,
+  currentSemester = 5,
+  reviewAnywayTopicIds: string[] = []
 ): GeneratedRoadmap {
   const template = ROADMAP_TEMPLATES[config.careerId];
   const career = CAREER_MAP[config.careerId];
+  const reviewSet = new Set(reviewAnywayTopicIds);
+  const careerRequiredSkillIds = new Set(career.requiredSkills.map((s) => s.skillId));
 
   const safeHoursPerDay = Math.min(12, Math.max(0.5, Number(config.hoursPerDay) || 2));
   const safeTargetWeeks = Math.min(52, Math.max(4, Math.round(Number(config.targetWeeks) || 12)));
-  const targetBudgetHours = Math.round(safeHoursPerDay * 7 * safeTargetWeeks);
+  const safeSemester = Math.min(8, Math.max(1, Math.round(Number(currentSemester) || 5)));
 
-  const levelMultiplier =
-    config.skillLevel === 'Beginner' ? 1.15 : config.skillLevel === 'Advanced' ? 0.85 : 1.0;
+  // Rule: Available hours = hours/day * 6 study days/week * weeks
+  const availableHours = Math.round(safeHoursPerDay * 6 * safeTargetWeeks);
 
-  let totalBaseHours = 0;
-  let totalAdaptedHoursBeforeScale = 0;
-  let skippedCount = 0;
-  let shortenedCount = 0;
-  let expandedCount = 0;
+  let coreOnlyHours = 0;
+  let totalRequiredHours = 0;
 
-  const strongSkillsSet = new Set<SkillKey>();
-  const weakSkillsSet = new Set<SkillKey>();
-
-  for (const key of SKILL_KEYS) {
-    const val = skills[key] ?? 0;
-    if (val >= 4) strongSkillsSet.add(key);
-    if (val <= 2) weakSkillsSet.add(key);
-  }
-
-  // First pass: apply rule-based skip / shorten / expand adjustments
-  const draftPhases = template.phases.map((phase) => {
-    const activeTopics: GeneratedRoadmapTopic[] = [];
-    const skippedTopics: GeneratedRoadmapTopic[] = [];
+  const phases: GeneratedRoadmapPhase[] = template.phases.map((phase) => {
+    const processed: GeneratedRoadmapTopic[] = [];
 
     for (const topic of phase.topics) {
-      totalBaseHours += topic.baseHours;
-      const skillScore = topic.relatedSkill ? skills[topic.relatedSkill] ?? 0 : null;
+      if (config.coreOnlyMode && !topic.core) {
+        continue;
+      }
 
-      let adaptation: TopicAdaptation = 'Core';
+      const mappedSkill = topic.mappedSkill;
+      const rating = mappedSkill ? skills[mappedSkill] ?? 0 : null;
+      const skillLabel = mappedSkill ? SKILL_MAP[mappedSkill].label : null;
+
+      let statusTag: TopicStatusTag = 'Standard';
       let skipped = false;
-      let rawHours = topic.baseHours * levelMultiplier;
+      let adjustedHours = topic.estimatedHours;
+      const reasons: string[] = [];
 
-      if (skillScore !== null) {
-        if (skillScore >= 4 && topic.tier === 'intro') {
-          adaptation = 'Skipped (Mastered >= 4)';
-          skipped = true;
-          rawHours = 0;
-          skippedCount += 1;
-        } else if (skillScore >= 4) {
-          adaptation = 'Shortened (Strong skill >= 4)';
-          rawHours = topic.baseHours * 0.5;
-          shortenedCount += 1;
-        } else if (skillScore <= 2) {
-          adaptation = 'Expanded (Focus area <= 2)';
-          rawHours = topic.baseHours * 1.4 * levelMultiplier;
-          expandedCount += 1;
+      if (rating !== null && skillLabel) {
+        if (rating <= 1) {
+          statusTag = 'Priority (0-1)';
+          adjustedHours = Math.max(2, Math.round(topic.estimatedHours * 1.25));
+          reasons.push(
+            `${skillLabel} rated ${rating}/5 (0–1): allocated 1.25x hours (${adjustedHours}h) as priority.`
+          );
+        } else if (rating <= 3) {
+          statusTag = 'Standard';
+          adjustedHours = topic.estimatedHours;
+          reasons.push(`${skillLabel} rated ${rating}/5 (2–3): standard ${adjustedHours}h allocation.`);
+        } else if (rating === 4) {
+          statusTag = 'Quick review';
+          adjustedHours = Math.max(1, Math.round(topic.estimatedHours * 0.5));
+          reasons.push(
+            `${skillLabel} rated 4/5: marked "Quick review" with 0.5x hours (${adjustedHours}h).`
+          );
+        } else {
+          // rating === 5
+          statusTag = 'Skipped (Mastered 5)';
+          if (reviewSet.has(topic.id)) {
+            skipped = false;
+            adjustedHours = Math.max(1, Math.round(topic.estimatedHours * 0.5));
+            reasons.push(`${skillLabel} rated 5/5: restored via "Review anyway" (${adjustedHours}h).`);
+          } else {
+            skipped = true;
+            adjustedHours = 0;
+            reasons.push(`${skillLabel} rated 5/5: skipped automatically (click "Review anyway" to include).`);
+          }
+        }
+      } else {
+        reasons.push(`Core milestone for ${career.title} (${adjustedHours}h).`);
+      }
+
+      const aheadOfSyllabus = safeSemester < topic.recommendedSemesters[0];
+      const prerequisiteCheck = safeSemester > topic.recommendedSemesters[1];
+
+      if (aheadOfSyllabus) {
+        reasons.push(
+          `Typical for Sem ${topic.recommendedSemesters[0]}–${topic.recommendedSemesters[1]} (Ahead of your Sem ${safeSemester} syllabus).`
+        );
+      } else if (prerequisiteCheck && rating !== null && rating <= 2) {
+        reasons.push(
+          `Earlier-semester foundation (Sem ${topic.recommendedSemesters[0]}–${topic.recommendedSemesters[1]}): verify as prerequisite.`
+        );
+      }
+
+      const isMissingCareerSkill =
+        mappedSkill !== null && careerRequiredSkillIds.has(mappedSkill) && rating === 0;
+      if (isMissingCareerSkill) {
+        reasons.push(`Missing career-required skill (${skillLabel} = 0): prioritized earlier.`);
+      }
+
+      if (!skipped) {
+        totalRequiredHours += adjustedHours;
+        if (topic.core) {
+          coreOnlyHours += adjustedHours;
         }
       }
 
-      const roundedAdapted = skipped ? 0 : Math.max(2, Math.round(rawHours));
-      totalAdaptedHoursBeforeScale += roundedAdapted;
-
-      const generatedTopic: GeneratedRoadmapTopic = {
+      processed.push({
         ...topic,
-        adjustedHours: roundedAdapted,
-        adaptation,
+        adjustedHours,
+        statusTag,
         skipped,
-      };
-
-      if (skipped) {
-        skippedTopics.push(generatedTopic);
-      } else {
-        activeTopics.push(generatedTopic);
-      }
+        aheadOfSyllabus,
+        prerequisiteCheck,
+        reason: reasons.join(' '),
+      });
     }
 
-    return {
-      phase,
-      activeTopics,
-      skippedTopics,
-    };
-  });
+    // Order within phase:
+    // 1) Missing required career skills & prerequisite checks earlier (when not ahead of syllabus)
+    // 2) Standard / priority topics
+    // 3) Topics "Ahead of your syllabus" ordered later
+    // 4) Skipped topics at end
+    const orderedTopics = [...processed].sort((a, b) => {
+      if (a.skipped !== b.skipped) return a.skipped ? 1 : -1;
+      if (a.aheadOfSyllabus !== b.aheadOfSyllabus) return a.aheadOfSyllabus ? 1 : -1;
 
-  // Second pass: scale active phase durations to match hoursPerDay * 7 * targetWeeks
-  const scalingFactor =
-    totalAdaptedHoursBeforeScale > 0
-      ? Number((targetBudgetHours / totalAdaptedHoursBeforeScale).toFixed(2))
-      : 1;
+      const aMissingReq =
+        a.mappedSkill && careerRequiredSkillIds.has(a.mappedSkill) && (skills[a.mappedSkill] ?? 0) === 0
+          ? 0
+          : 1;
+      const bMissingReq =
+        b.mappedSkill && careerRequiredSkillIds.has(b.mappedSkill) && (skills[b.mappedSkill] ?? 0) === 0
+          ? 0
+          : 1;
+      if (aMissingReq !== bMissingReq) return aMissingReq - bMissingReq;
 
-  const weeklyHours = safeHoursPerDay * 7;
+      if (a.prerequisiteCheck !== b.prerequisiteCheck) return a.prerequisiteCheck ? -1 : 1;
+      return 0;
+    });
 
-  const phases: GeneratedRoadmapPhase[] = draftPhases.map(({ phase, activeTopics, skippedTopics }) => {
-    const scaledTopics = activeTopics.map((t) => ({
-      ...t,
-      adjustedHours: Math.max(1, Math.round(t.adjustedHours * scalingFactor)),
-    }));
-
-    const estimatedHours = scaledTopics.reduce((sum, t) => sum + t.adjustedHours, 0);
-    const estimatedWeeks =
-      weeklyHours > 0 ? Number((estimatedHours / weeklyHours).toFixed(1)) : 0;
+    const estimatedHours = orderedTopics.reduce((sum, t) => sum + t.adjustedHours, 0);
 
     return {
       id: phase.id,
@@ -117,28 +150,25 @@ export function generateRoadmap(
       title: phase.title,
       summary: phase.summary,
       estimatedHours,
-      estimatedWeeks,
-      topics: scaledTopics,
-      skippedTopics,
+      topics: orderedTopics,
     };
   });
 
-  const strongSkills = Array.from(strongSkillsSet);
-  const weakSkills = Array.from(weakSkillsSet);
+  // Also compute coreOnlyHours cleanly even if coreOnlyMode is false
+  if (config.coreOnlyMode) {
+    coreOnlyHours = totalRequiredHours;
+  }
 
-  const strongLabelList =
-    strongSkills.length > 0
-      ? strongSkills.map((k) => SKILL_LABELS[k]).join(', ')
-      : 'None >= 4 yet';
-  const weakLabelList =
-    weakSkills.length > 0 ? weakSkills.map((k) => SKILL_LABELS[k]).join(', ') : 'None <= 2';
+  const isFeasible = totalRequiredHours <= availableHours;
+  const shortfallHours = Math.max(0, totalRequiredHours - availableHours);
 
-  const explanation =
-    `Rule-based personalization (not an external AI model) for ${career.title} (${config.skillLevel}): ` +
-    `Base curriculum = ${totalBaseHours} hrs. ` +
-    `Skipped ${skippedCount} intro topic(s) and shortened ${shortenedCount} topic(s) for strong skills [${strongLabelList}] (score >= 4); ` +
-    `expanded ${expandedCount} topic(s) for focus skills [${weakLabelList}] (score <= 2), yielding ${totalAdaptedHoursBeforeScale} adapted hrs. ` +
-    `Scaled by ${scalingFactor}x to fit your study budget of ${safeHoursPerDay} hrs/day x 7 days x ${safeTargetWeeks} weeks = ${targetBudgetHours} hrs.`;
+  const assumptionNote = `Available hours = ${safeHoursPerDay} hrs/day × 6 study days/week × ${safeTargetWeeks} weeks = ${availableHours} hrs.`;
+  const planReasoning =
+    `Deterministic rule-based plan for ${career.title} (Sem ${safeSemester}, ${config.skillLevel}` +
+    `${config.coreOnlyMode ? ', Core Topics Only' : ''}). ` +
+    `${assumptionNote} Required study hours = ${totalRequiredHours} hrs` +
+    `${isFeasible ? ' (fits comfortably within your timeline).' : ` (exceeds budget by ${shortfallHours} hrs).'`} ` +
+    `Skills rated 0–1 receive 1.25x hours, 2–3 standard hours, 4 receive 0.5x quick review, and 5 are skipped with a "Review anyway" option.`;
 
   return {
     config: {
@@ -146,21 +176,18 @@ export function generateRoadmap(
       skillLevel: config.skillLevel,
       hoursPerDay: safeHoursPerDay,
       targetWeeks: safeTargetWeeks,
+      coreOnlyMode: config.coreOnlyMode,
     },
     generatedAt: new Date().toISOString(),
     phases,
-    summary: {
-      totalBaseHours,
-      totalAdaptedHours: totalAdaptedHoursBeforeScale,
-      targetBudgetHours,
-      scalingFactor,
-      skippedCount,
-      shortenedCount,
-      expandedCount,
-      strongSkills,
-      weakSkills,
-      explanation,
+    feasibility: {
+      availableHours,
+      requiredHours: totalRequiredHours,
+      coreOnlyHours,
+      isFeasible,
+      shortfallHours,
+      assumptionNote,
     },
+    planReasoning,
   };
 }
-

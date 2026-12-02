@@ -27,54 +27,56 @@ export function exportRoadmapPdf(
   };
 
   // Header Banner
-  doc.setFillColor(10, 17, 40);
-  doc.rect(0, 0, pageWidth, 88, 'F');
-  doc.setTextColor(34, 211, 238);
+  doc.setFillColor(6, 7, 11);
+  doc.rect(0, 0, pageWidth, 94, 'F');
+  doc.setTextColor(138, 107, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(18);
-  doc.text('CHIPPATH — Personalized Semiconductor Roadmap', margin, 36);
+  doc.text('CHIPPATH — Personalized EC / ECE Career Roadmap', margin, 36);
 
-  doc.setTextColor(226, 232, 240);
+  doc.setTextColor(201, 210, 220);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
+  const displayName = profile.name.trim() || 'EC/ECE Student';
+  const careerLabel = profile.customCareerTitle
+    ? `${profile.customCareerTitle} (Template: ${career.title})`
+    : career.title;
   doc.text(
-    `Student: ${profile.name} (${profile.branch}, Sem ${profile.semester})  |  Target: ${career.title}`,
+    `Student: ${displayName} (${profile.branch}, Sem ${profile.semester}, ${profile.academicYear})  |  Track: ${careerLabel}`,
     margin,
     56
   );
   doc.text(
-    `Schedule: ${roadmap.config.hoursPerDay} hrs/day for ${roadmap.config.targetWeeks} weeks (${roadmap.summary.targetBudgetHours} hrs)  |  Progress: ${progress.completedCount}/${progress.totalCount} (${progress.percentage}%)`,
+    `Budget: ${roadmap.feasibility.availableHours} hrs (${roadmap.config.hoursPerDay}h/day × 6d/wk × ${roadmap.config.targetWeeks} wks)  |  Progress: ${progress.completedCount}/${progress.totalCount} (${progress.percentage}%)`,
     margin,
-    72
+    74
   );
 
-  y = 110;
+  y = 114;
 
-  // Why this plan box
-  doc.setTextColor(15, 23, 42);
+  doc.setTextColor(17, 21, 34);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
-  doc.text('Why This Plan (Rule-Based Personalization)', margin, y);
+  doc.text('Deterministic Plan Reasoning (Rule-Based Engine)', margin, y);
   y += 14;
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
-  doc.setTextColor(51, 65, 85);
-  const whyLines = doc.splitTextToSize(roadmap.summary.explanation, maxLineWidth) as string[];
+  doc.setTextColor(55, 65, 81);
+  const whyLines = doc.splitTextToSize(roadmap.planReasoning, maxLineWidth) as string[];
   doc.text(whyLines, margin, y);
   y += whyLines.length * 13 + 16;
 
-  // Phases
   for (const phase of roadmap.phases) {
     checkPageBreak(70);
 
-    doc.setFillColor(238, 244, 255);
+    doc.setFillColor(238, 234, 255);
     doc.rect(margin, y - 12, maxLineWidth, 24, 'F');
-    doc.setTextColor(29, 100, 232);
+    doc.setTextColor(96, 65, 220);
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(11.5);
+    doc.setFontSize(11);
     doc.text(
-      `Phase ${phase.phaseNumber}: ${phase.title}  (${phase.estimatedHours} hrs / ~${phase.estimatedWeeks} wks)`,
+      `Phase ${phase.phaseNumber}: ${phase.title} (${phase.estimatedHours} hrs)`,
       margin + 8,
       y + 4
     );
@@ -82,49 +84,36 @@ export function exportRoadmapPdf(
 
     if (phase.topics.length === 0) {
       doc.setFont('helvetica', 'italic');
-      doc.setFontSize(9.5);
+      doc.setFontSize(9);
       doc.setTextColor(100, 116, 139);
-      doc.text('All introductory topics in this phase were fast-tracked (score >= 4).', margin + 8, y);
-      y += 18;
+      doc.text('No active topics in current filter mode.', margin + 8, y);
+      y += 16;
     }
 
     for (const topic of phase.topics) {
       const done = completedSet.has(topic.id);
-      const statusTag = done ? '[DONE]' : '[    ]';
-      const titleLine = `${statusTag} ${topic.title} (${topic.adjustedHours} hrs — ${topic.adaptation})`;
+      const statusTag = topic.skipped ? '[SKIPPED]' : done ? '[DONE]' : '[TODO]';
+      const syllabusBadge = topic.aheadOfSyllabus ? ' [Ahead of syllabus]' : '';
+      const titleLine = `${statusTag} ${topic.name} (${topic.adjustedHours} hrs — ${topic.statusTag})${syllabusBadge}`;
       const wrappedTitle = doc.splitTextToSize(titleLine, maxLineWidth - 16) as string[];
-      const wrappedObj = doc.splitTextToSize(
-        `Objective: ${topic.learningObjective}`,
+      const wrappedWhy = doc.splitTextToSize(
+        `Why it matters: ${topic.whyItMatters}`,
         maxLineWidth - 26
       ) as string[];
 
-      checkPageBreak((wrappedTitle.length + wrappedObj.length) * 13 + 10);
+      checkPageBreak((wrappedTitle.length + wrappedWhy.length) * 12 + 12);
 
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(9.5);
-      doc.setTextColor(done ? 22 : 15, done ? 163 : 23, done ? 74 : 42);
+      doc.setTextColor(done ? 22 : 17, done ? 163 : 21, done ? 74 : 34);
       doc.text(wrappedTitle, margin + 8, y);
       y += wrappedTitle.length * 12;
 
       doc.setFont('helvetica', 'normal');
       doc.setFontSize(9);
       doc.setTextColor(71, 85, 105);
-      doc.text(wrappedObj, margin + 18, y);
-      y += wrappedObj.length * 12 + 8;
-    }
-
-    if (phase.skippedTopics.length > 0) {
-      checkPageBreak(24);
-      doc.setFont('helvetica', 'italic');
-      doc.setFontSize(8.5);
-      doc.setTextColor(100, 116, 139);
-      const skippedNames = phase.skippedTopics.map((t) => t.title).join('; ');
-      const skipLines = doc.splitTextToSize(
-        `Fast-tracked / Skipped (Score >= 4): ${skippedNames}`,
-        maxLineWidth - 16
-      ) as string[];
-      doc.text(skipLines, margin + 8, y);
-      y += skipLines.length * 11 + 6;
+      doc.text(wrappedWhy, margin + 18, y);
+      y += wrappedWhy.length * 12 + 8;
     }
 
     y += 8;
@@ -132,4 +121,3 @@ export function exportRoadmapPdf(
 
   doc.save(`CHIPPATH-${career.shortTitle.replace(/\s+/g, '-')}-Roadmap.pdf`);
 }
-

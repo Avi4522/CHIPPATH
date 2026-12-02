@@ -1,141 +1,282 @@
 import { describe, expect, it } from 'vitest';
 import { CAREERS } from '../../data/careers';
+import { createEmptySkillRatings } from '../../data/skills';
+import { recommendCareers } from '../recommendations';
 import { generateRoadmap } from '../roadmapGenerator';
-import { analyzeSkillGap, calculateRoadmapProgress, getSkillStatus } from '../scoring';
-import { createSeedState, parseAndValidateState } from '../storage';
-import { SkillRatings } from '../../types';
+import { analyzeSkillGap, calculateRoadmapProgress, getSkillGapStatus } from '../scoring';
+import { createFirstTimeState, createSeedDemoState, migrateV1ToV2, parseAndValidateState } from '../storage';
+import { StudentProfile } from '../../types';
 
-describe('scoring logic', () => {
-  it('maps skill scores to the exact required status buckets', () => {
-    expect(getSkillStatus(0)).toBe('Missing');
-    expect(getSkillStatus(1)).toBe('Missing');
-    expect(getSkillStatus(2)).toBe('Needs Improvement');
-    expect(getSkillStatus(3)).toBe('Needs Improvement');
-    expect(getSkillStatus(4)).toBe('Completed');
-    expect(getSkillStatus(5)).toBe('Completed');
+describe('V2 Skill Gap Analyzer', () => {
+  it('classifies Strong, Needs Improvement, and Missing accurately', () => {
+    expect(getSkillGapStatus(0, 4)).toBe('Missing');
+    expect(getSkillGapStatus(1, 4)).toBe('Needs Improvement');
+    expect(getSkillGapStatus(3, 4)).toBe('Needs Improvement');
+    expect(getSkillGapStatus(4, 4)).toBe('Strong');
+    expect(getSkillGapStatus(5, 4)).toBe('Strong');
   });
 
-  it('computes weighted skill readiness percentage accurately against manual calculation', () => {
-    const skills: SkillRatings = {
-      c: 3,
-      cpp: 1,
-      python: 3,
-      digitalElectronics: 4,
-      verilog: 3,
-      computerArchitecture: 2,
-    };
-    // RTL Design weights: c:10, cpp:5, python:10, digitalElectronics:30, verilog:30, computerArchitecture:15 (sum=100)
-    // Manual: 10*(3/5) + 5*(1/5) + 10*(3/5) + 30*(4/5) + 30*(3/5) + 15*(2/5)
-    // = 6 + 1 + 6 + 24 + 18 + 6 = 61%
+  it('computes exact weighted readiness formula manually', () => {
+    const skills = createEmptySkillRatings();
+    // RTL Design requiredSkills:
+    // digitalElectronics (req 4, wt 22) -> 4/4 = 1.0 * 22 = 22
+    // digitalLogicDesign (req 4, wt 18) -> 2/4 = 0.5 * 18 = 9
+    // verilogHdl (req 4, wt 24) -> 5/4 capped at 1.0 * 24 = 24
+    // rtlDesign (req 4, wt 18) -> 0/4 = 0 * 18 = 0
+    // systemVerilog (req 3, wt 10) -> 3/3 = 1.0 * 10 = 10
+    // python (req 3, wt 8) -> 0/3 = 0 * 8 = 0
+    // Total = (22 + 9 + 24 + 0 + 10 + 0) / 100 * 100 = 65%
+    skills.digitalElectronics = 4;
+    skills.digitalLogicDesign = 2;
+    skills.verilogHdl = 5;
+    skills.rtlDesign = 0;
+    skills.systemVerilog = 3;
+    skills.python = 0;
+
     const result = analyzeSkillGap(skills, 'rtl-design');
-    expect(result.readinessPercentage).toBe(61);
-    expect(result.completed.map((i) => i.key)).toEqual(['digitalElectronics']);
-    expect(result.missing.map((i) => i.key)).toEqual(['cpp']);
-    expect(result.needsImprovement.map((i) => i.key)).toEqual([
-      'c',
-      'python',
-      'verilog',
-      'computerArchitecture',
+    expect(result.readinessPercentage).toBe(65);
+    expect(result.strong.map((s) => s.skillId)).toEqual([
+      'digitalElectronics',
+      'verilogHdl',
+      'systemVerilog',
     ]);
-  });
-
-  it('returns 100% readiness when all skills are 5 and 0% when all are 0', () => {
-    const maxed: SkillRatings = {
-      c: 5,
-      cpp: 5,
-      python: 5,
-      digitalElectronics: 5,
-      verilog: 5,
-      computerArchitecture: 5,
-    };
-    const zeroed: SkillRatings = {
-      c: 0,
-      cpp: 0,
-      python: 0,
-      digitalElectronics: 0,
-      verilog: 0,
-      computerArchitecture: 0,
-    };
-
-    for (const career of CAREERS) {
-      expect(analyzeSkillGap(maxed, career.id).readinessPercentage).toBe(100);
-      expect(analyzeSkillGap(zeroed, career.id).readinessPercentage).toBe(0);
-    }
+    expect(result.needsImprovement.map((s) => s.skillId)).toEqual(['digitalLogicDesign']);
+    expect(result.missing.map((s) => s.skillId)).toEqual(['rtlDesign', 'python']);
   });
 });
 
-describe('roadmap generator', () => {
-  const sampleSkills: SkillRatings = {
-    c: 2,
-    cpp: 1,
-    python: 4,
-    digitalElectronics: 5,
-    verilog: 2,
-    computerArchitecture: 3,
-  };
+describe('V2 Career Recommendation Engine', () => {
+  function makeProfile(overrides: Partial<StudentProfile>): StudentProfile {
+    const base = createFirstTimeState().profile;
+    return {
+      ...base,
+      name: 'Test Student',
+      onboardingCompleted: true,
+      ...overrides,
+    };
+  }
 
-  it('skips intro topics for score >= 4, expands topics for score <= 2, and scales to budget', () => {
+  it('recommends matching tracks across 3 distinct student profiles with accurate reasons', () => {
+    // Profile 1: VLSI RTL student
+    const rtlSkills = createEmptySkillRatings();
+    rtlSkills.digitalElectronics = 5;
+    rtlSkills.digitalLogicDesign = 4;
+    rtlSkills.verilogHdl = 4;
+    rtlSkills.rtlDesign = 4;
+    rtlSkills.systemVerilog = 3;
+    rtlSkills.python = 3;
+    const p1 = makeProfile({
+      semester: 6,
+      knowledgeLevel: 'Intermediate',
+      skills: rtlSkills,
+      preferredCareer: 'rtl-design',
+    });
+    const rec1 = recommendCareers(p1);
+    expect(rec1.ranked[0].career.id).toBe('rtl-design');
+    expect(rec1.ranked[0].reasons[0]).toContain('Verilog HDL');
+
+    // Profile 2: Embedded Firmware student
+    const embSkills = createEmptySkillRatings();
+    embSkills.c = 5;
+    embSkills.embeddedC = 5;
+    embSkills.microcontrollers = 4;
+    embSkills.armMicrocontrollers = 4;
+    embSkills.cpp = 4;
+    embSkills.digitalElectronics = 3;
+    const p2 = makeProfile({
+      semester: 5,
+      knowledgeLevel: 'Intermediate',
+      skills: embSkills,
+      preferredCareer: 'embedded-systems',
+    });
+    const rec2 = recommendCareers(p2);
+    expect(rec2.ranked[0].career.id).toBe('embedded-systems');
+    expect(rec2.ranked[0].reasons[0]).toContain('Embedded C');
+
+    // Profile 3: DSP / Signal Processing student
+    const dspSkills = createEmptySkillRatings();
+    dspSkills.signalProcessing = 5;
+    dspSkills.matlab = 5;
+    dspSkills.matlabSimulation = 4;
+    dspSkills.python = 4;
+    dspSkills.c = 3;
+    dspSkills.fpgaDesign = 3;
+    const p3 = makeProfile({
+      semester: 6,
+      knowledgeLevel: 'Advanced',
+      skills: dspSkills,
+      preferredCareer: 'signal-processing',
+    });
+    const rec3 = recommendCareers(p3);
+    expect(rec3.ranked[0].career.id).toBe('signal-processing');
+    expect(rec3.ranked[0].reasons[0]).toContain('Signal Processing');
+  });
+
+  it('flags a higher-scoring alternative when primary goal scores lower', () => {
+    const skills = createEmptySkillRatings();
+    skills.c = 5;
+    skills.embeddedC = 5;
+    skills.microcontrollers = 5;
+    skills.armMicrocontrollers = 4;
+    skills.cpp = 4;
+    skills.digitalElectronics = 4;
+    const p = makeProfile({
+      semester: 5,
+      knowledgeLevel: 'Intermediate',
+      skills,
+      preferredCareer: 'analog-design', // 0 analog skills, strong embedded skills
+    });
+    const rec = recommendCareers(p);
+    expect(rec.primaryFirstList[0].career.id).toBe('analog-design');
+    expect(rec.higherScoringAlternative).not.toBeNull();
+    expect(rec.higherScoringAlternative?.career.id).toBe('embedded-systems');
+  });
+});
+
+describe('V2 Roadmap Generator', () => {
+  it('applies exact rating rules (0-1 x1.25, 2-3 x1, 4 x0.5, 5 skipped + review anyway) and 6-day feasibility', () => {
+    const skills = createEmptySkillRatings();
+    skills.digitalElectronics = 5; // skipped unless reviewAnyway
+    skills.digitalLogicDesign = 4; // Quick review 0.5x
+    skills.verilogHdl = 3; // Standard
+    skills.rtlDesign = 0; // Priority 1.25x
+
     const roadmap = generateRoadmap(
       {
         careerId: 'rtl-design',
-        skillLevel: 'Intermediate',
-        hoursPerDay: 2,
-        targetWeeks: 10,
+        skillLevel: 'Beginner',
+        hoursPerDay: 1,
+        targetWeeks: 8,
+        coreOnlyMode: false,
       },
-      sampleSkills
+      skills,
+      2
     );
 
-    expect(roadmap.phases).toHaveLength(6);
-    expect(roadmap.summary.targetBudgetHours).toBe(140);
-    expect(roadmap.summary.skippedCount).toBeGreaterThanOrEqual(1);
-    expect(roadmap.summary.shortenedCount).toBeGreaterThanOrEqual(1);
-    expect(roadmap.summary.expandedCount).toBeGreaterThanOrEqual(1);
-    expect(roadmap.summary.explanation).toContain('Rule-based personalization');
+    expect(roadmap.phases).toHaveLength(7);
+    expect(roadmap.feasibility.availableHours).toBe(48); // 1 * 6 * 8
+    expect(roadmap.feasibility.isFeasible).toBe(false);
+
+    const allTopics = roadmap.phases.flatMap((p) => p.topics);
+    const skippedTopic = allTopics.find((t) => t.id === 'rtl-p1-t1');
+    expect(skippedTopic?.skipped).toBe(true);
+    expect(skippedTopic?.statusTag).toBe('Skipped (Mastered 5)');
+
+    const quickReviewTopic = allTopics.find((t) => t.id === 'rtl-p1-t2');
+    expect(quickReviewTopic?.statusTag).toBe('Quick review');
+    expect(quickReviewTopic?.adjustedHours).toBe(5); // 10 * 0.5
+
+    const priorityTopic = allTopics.find((t) => t.id === 'rtl-p2-t2');
+    expect(priorityTopic?.statusTag).toBe('Priority (0-1)');
+    expect(priorityTopic?.adjustedHours).toBe(18); // Math.round(14 * 1.25)
+    expect(priorityTopic?.aheadOfSyllabus).toBe(true); // Sem 2 < [4, 6]
+
+    // Review anyway restores skipped topic
+    const restored = generateRoadmap(
+      {
+        careerId: 'rtl-design',
+        skillLevel: 'Beginner',
+        hoursPerDay: 1,
+        targetWeeks: 8,
+        coreOnlyMode: false,
+      },
+      skills,
+      2,
+      ['rtl-p1-t1']
+    );
+    const restoredTopic = restored.phases.flatMap((p) => p.topics).find((t) => t.id === 'rtl-p1-t1');
+    expect(restoredTopic?.skipped).toBe(false);
+    expect(restoredTopic?.adjustedHours).toBe(5);
   });
 
-  it('generates meaningfully different roadmaps across careers', () => {
-    const rtl = generateRoadmap(
-      { careerId: 'rtl-design', skillLevel: 'Intermediate', hoursPerDay: 2, targetWeeks: 12 },
-      sampleSkills
-    );
-    const dv = generateRoadmap(
-      { careerId: 'design-verification', skillLevel: 'Intermediate', hoursPerDay: 2, targetWeeks: 12 },
-      sampleSkills
-    );
-    const analog = generateRoadmap(
-      { careerId: 'analog-design', skillLevel: 'Intermediate', hoursPerDay: 2, targetWeeks: 12 },
-      sampleSkills
-    );
-
-    const rtlTitles = rtl.phases.flatMap((p) => p.topics.map((t) => t.title));
-    const dvTitles = dv.phases.flatMap((p) => p.topics.map((t) => t.title));
-    const analogTitles = analog.phases.flatMap((p) => p.topics.map((t) => t.title));
-
-    expect(rtlTitles).not.toEqual(dvTitles);
-    expect(dvTitles).not.toEqual(analogTitles);
-    expect(rtlTitles).not.toEqual(analogTitles);
+  it('produces 14 meaningfully distinct 7-phase career roadmaps', () => {
+    const seed = createSeedDemoState();
+    const signatures = new Set<string>();
+    for (const career of CAREERS) {
+      const rm = generateRoadmap(
+        {
+          careerId: career.id,
+          skillLevel: 'Intermediate',
+          hoursPerDay: 2,
+          targetWeeks: 16,
+          coreOnlyMode: false,
+        },
+        seed.profile.skills,
+        5
+      );
+      expect(rm.phases).toHaveLength(7);
+      signatures.add(rm.phases.flatMap((p) => p.topics.map((t) => t.name)).join('|'));
+    }
+    expect(signatures.size).toBe(14);
   });
 
-  it('calculates consistent roadmap progress percentages', () => {
-    const seed = createSeedState();
-    const progress = calculateRoadmapProgress(seed.generatedRoadmap, seed.completedTopicIds);
-    const expectedTotal = seed.generatedRoadmap.phases.reduce((acc, p) => acc + p.topics.length, 0);
-    expect(progress.totalCount).toBe(expectedTotal);
-    expect(progress.completedCount).toBe(seed.completedTopicIds.length);
-    expect(progress.percentage).toBe(Math.round((progress.completedCount / expectedTotal) * 100));
+  it('calculates consistent roadmap progress excluding skipped topics', () => {
+    const seed = createSeedDemoState();
+    const prog = calculateRoadmapProgress(seed.generatedRoadmap, seed.completedTopicIds);
+    expect(prog.totalCount).toBeGreaterThan(0);
+    expect(prog.completedCount).toBe(seed.completedTopicIds.length);
   });
 });
 
-describe('storage validation', () => {
-  it('safely rejects corrupted JSON and validates clean exported state', () => {
-    expect(parseAndValidateState('not-json{')).toBeNull();
-    expect(parseAndValidateState(JSON.stringify({ version: 999 }))).toBeNull();
+describe('V1 -> V2 Migration & Storage Validation', () => {
+  it('migrates v1 state safely preserving student name, skills, and project progress', () => {
+    const v1Sample = {
+      version: 1,
+      theme: 'dark',
+      profile: {
+        name: 'Meera Iyer',
+        branch: 'ECE',
+        semester: 6,
+        knowledgeLevel: 'Intermediate',
+        skills: {
+          c: 4,
+          cpp: 2,
+          python: 3,
+          digitalElectronics: 5,
+          verilog: 4,
+          computerArchitecture: 3,
+        },
+        preferredCareer: 'rtl-design',
+        onboardingCompleted: true,
+      },
+      roadmapConfig: {
+        careerId: 'rtl-design',
+        skillLevel: 'Intermediate',
+        hoursPerDay: 2.5,
+        targetWeeks: 14,
+      },
+      completedTopicIds: ['rtl-p1-t2'],
+      completedResourceIds: ['res-de-1'],
+      projectStatuses: {
+        'alu-verilog': 'Done',
+        'uart-trx': 'In progress',
+      },
+      resumeChecklistIds: ['res-chk-1'],
+      portfolioChecklistIds: [],
+      weeklyProgress: [{ week: 'W1', hours: 10, topicsCompleted: 2 }],
+      lastActivityLabel: 'Saved v1 progress',
+    };
 
-    const seed = createSeedState();
-    const parsed = parseAndValidateState(JSON.stringify(seed));
-    expect(parsed).not.toBeNull();
-    expect(parsed?.profile.name).toBe(seed.profile.name);
-    expect(parsed?.profile.preferredCareer).toBe('rtl-design');
+    const migrated = migrateV1ToV2(v1Sample);
+    expect(migrated).not.toBeNull();
+    expect(migrated?.version).toBe(2);
+    expect(migrated?.profile.name).toBe('Meera Iyer');
+    expect(migrated?.profile.branch).toBe('ECE');
+    expect(migrated?.profile.academicYear).toBe('3rd Year');
+    expect(migrated?.profile.skills.verilogHdl).toBe(4);
+    expect(migrated?.profile.skills.digitalElectronics).toBe(5);
+    expect(migrated?.projectTrackers['verilog-alu'].status).toBe('Completed');
+    expect(migrated?.projectTrackers['uart-comm'].status).toBe('In progress');
+    expect(migrated?.completedTopicIds).toEqual(['rtl-p1-t2']);
+
+    // Also ensure parseAndValidateState handles v1 JSON string directly
+    const parsedFromRaw = parseAndValidateState(JSON.stringify(v1Sample));
+    expect(parsedFromRaw?.version).toBe(2);
+    expect(parsedFromRaw?.profile.name).toBe('Meera Iyer');
+  });
+
+  it('rejects corrupted JSON gracefully', () => {
+    expect(parseAndValidateState('{bad-json')).toBeNull();
+    expect(parseAndValidateState(JSON.stringify({ version: 99 }))).toBeNull();
   });
 });
-

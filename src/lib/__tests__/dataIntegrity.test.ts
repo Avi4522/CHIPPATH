@@ -1,158 +1,102 @@
 import { describe, expect, it } from 'vitest';
-import { CAREERS, SKILL_KEYS } from '../../data/careers';
+import { CAREERS } from '../../data/careers';
+import { CERTIFICATIONS } from '../../data/certifications';
 import { COMPANIES } from '../../data/companies';
-import { INTERVIEW_QUESTIONS } from '../../data/interviewQuestions';
+import { ALL_INTERVIEW_MCQS, CAREER_PREP_GUIDES, INTERVIEW_AREAS } from '../../data/interviewQuestions';
 import { PROJECTS } from '../../data/projects';
-import { RESOURCE_TOPIC_GROUPS, RESOURCES } from '../../data/resources';
+import { RESOURCE_CATEGORIES, RESOURCES } from '../../data/resources';
 import { ROADMAP_TEMPLATES } from '../../data/roadmaps';
-import { generateRoadmap } from '../roadmapGenerator';
-import { analyzeSkillGap } from '../scoring';
-import { createSeedState, parseAndValidateState } from '../storage';
+import { SKILL_CATEGORIES, SKILLS } from '../../data/skills';
 
-describe('CHIPPATH data integrity & requirements', () => {
-  it('defines all 8 required careers with 100% total skill weights', () => {
-    expect(CAREERS.map((c) => c.title)).toEqual([
-      'RTL Design Engineer',
-      'Design Verification Engineer',
-      'Physical Design Engineer',
-      'Analog Design Engineer',
-      'DFT Engineer',
-      'FPGA Design Engineer',
-      'Semiconductor Device Engineer',
-      'Embedded Systems Engineer',
-    ]);
+describe('CHIPPATH V2 Data Integrity', () => {
+  it('defines 28 skills across all 5 categories', () => {
+    expect(SKILL_CATEGORIES).toHaveLength(5);
+    expect(SKILLS).toHaveLength(28);
+  });
 
+  it('defines all 14 required specializations with 100% skill weights', () => {
+    expect(CAREERS).toHaveLength(14);
     for (const career of CAREERS) {
-      const weightSum = SKILL_KEYS.reduce((s, k) => s + career.skillWeights[k], 0);
+      const weightSum = career.requiredSkills.reduce((sum, req) => sum + req.weight, 0);
       expect(weightSum).toBe(100);
+      expect(ROADMAP_TEMPLATES[career.id].phases).toHaveLength(7);
     }
   });
 
-  it('defines 6 exact phases for all 8 career roadmaps and produces distinct plans', () => {
-    const expectedPhaseTitles = [
-      'Fundamentals',
-      'Core Technical Subjects',
-      'Programming and Tools',
-      'Advanced Technical Skills',
-      'Practical Projects',
-      'Internship and Interview Preparation',
-    ];
-
-    const seed = createSeedState();
-    const signatureSet = new Set<string>();
-
-    for (const career of CAREERS) {
-      const template = ROADMAP_TEMPLATES[career.id];
-      expect(template.phases.map((p) => p.title)).toEqual(expectedPhaseTitles);
-
-      const generated = generateRoadmap(
-        { careerId: career.id, skillLevel: 'Intermediate', hoursPerDay: 2, targetWeeks: 12 },
-        seed.profile.skills
-      );
-      expect(generated.phases).toHaveLength(6);
-      const topicSignature = generated.phases
-        .flatMap((p) => p.topics.map((t) => t.title))
-        .join('|');
-      signatureSet.add(topicSignature);
-    }
-
-    expect(signatureSet.size).toBe(8);
-  });
-
-  it('includes all 10 required hardware projects', () => {
-    expect(PROJECTS.map((p) => p.title)).toEqual([
-      'ALU Design using Verilog',
-      'UART Transmitter and Receiver',
-      'SPI Controller',
-      'FIFO Memory Design',
-      'Traffic Light Controller',
-      'RISC-V Single-Cycle Processor',
-      'Five-Stage Pipelined RISC-V Processor',
-      'SRAM Controller',
-      'Digital Clock',
-      'FPGA-Based Signal Processing System',
-    ]);
-  });
-
-  it('includes all 10 companies with illustrative disclaimer', () => {
-    expect(COMPANIES.map((c) => c.name)).toEqual([
-      'Intel',
-      'AMD',
-      'Qualcomm',
-      'NVIDIA',
-      'Texas Instruments',
-      'Broadcom',
-      'Micron',
-      'MediaTek',
-      'Synopsys',
-      'Cadence',
-    ]);
-
-    for (const company of COMPANIES) {
-      expect(company.disclaimer).toBe('Illustrative - verify on the official careers page');
+  it('defines >= 4 resources for every one of the 15 resource categories', () => {
+    expect(RESOURCE_CATEGORIES).toHaveLength(15);
+    for (const category of RESOURCE_CATEGORIES) {
+      const count = RESOURCES.filter((r) => r.category === category).length;
+      expect(count).toBeGreaterThanOrEqual(4);
     }
   });
 
-  it('covers all 8 resource topic groups with verified official domains or null', () => {
-    const topicsCovered = new Set(RESOURCES.map((r) => r.topic));
-    for (const group of RESOURCE_TOPIC_GROUPS) {
-      expect(topicsCovered.has(group)).toBe(true);
-    }
-
+  it('only links verified official domains or null in resources and certifications', () => {
     const allowedDomains = [
       'nptel.ac.in',
+      'swayam.gov.in',
+      'coursera.org',
+      'edx.org',
+      'udemy.com',
+      'netacad.com',
+      'matlabacademy.mathworks.com',
+      'mathworks.com',
+      'allaboutcircuits.com',
+      'kicad.org',
+      'analog.com',
+      'ti.com',
+      'ngspice.sourceforge.io',
+      'nand2tetris.org',
+      'electronics-tutorials.ws',
+      'riscv.org',
+      'ocw.mit.edu',
+      'en.cppreference.com',
+      'gcc.gnu.org',
+      'freecodecamp.org',
+      'geeksforgeeks.org',
       'hdlbits.01xz.net',
       'chipverify.com',
-      'riscv.org',
-      'docs.amd.com',
+      'veripool.org',
       'edaplayground.com',
-      'nand2tetris.org',
-      'theopenroadproject.org',
       'accellera.org',
+      'theopenroadproject.org',
+      'klayout.de',
+      'docs.amd.com',
       'fpga4fun.com',
+      'intel.com',
+      'freertos.org',
+      'docs.espressif.com',
+      'developer.arm.com',
+      'docs.arduino.cc',
     ];
 
-    for (const res of RESOURCES) {
-      if (res.url !== null) {
-        const hostname = new URL(res.url).hostname.replace(/^www\./, '');
-        expect(allowedDomains.includes(hostname)).toBe(true);
+    for (const item of [...RESOURCES, ...CERTIFICATIONS]) {
+      if (item.url !== null) {
+        const host = new URL(item.url).hostname.replace(/^www\./, '');
+        expect(allowedDomains).toContain(host);
       }
     }
   });
 
-  it('covers Verilog, Digital Electronics, and COA interview questions', () => {
-    const cats = new Set(INTERVIEW_QUESTIONS.map((q) => q.category));
-    expect(cats.has('Verilog')).toBe(true);
-    expect(cats.has('Digital Electronics')).toBe(true);
-    expect(cats.has('COA')).toBe(true);
+  it('includes all 17 Beginner/Intermediate/Advanced hardware projects', () => {
+    expect(PROJECTS).toHaveLength(17);
+    const titles = PROJECTS.map((p) => p.title);
+    expect(titles).toContain('Logic Gate Projects');
+    expect(titles).toContain('UART Communication System');
+    expect(titles).toContain('5-Stage Pipelined RISC-V Processor');
+    expect(titles).toContain('AXI4-Lite Interface Design');
+    expect(titles).toContain('SRAM Controller');
   });
 
-  it('persists updated progress, theme, and project statuses through storage validation', () => {
-    const seed = createSeedState();
-    seed.theme = 'light';
-    seed.completedTopicIds.push('rtl-p4-t1');
-    seed.projectStatuses['riscv-single-cycle'] = 'Done';
-
-    const restored = parseAndValidateState(JSON.stringify(seed));
-    expect(restored?.theme).toBe('light');
-    expect(restored?.completedTopicIds).toContain('rtl-p4-t1');
-    expect(restored?.projectStatuses['riscv-single-cycle']).toBe('Done');
-  });
-
-  it('matches manual weighted calculation for Physical Design Engineer', () => {
-    // PD weights: c:5, cpp:5, python:25, digitalElectronics:30, verilog:20, computerArchitecture:15
-    const skills = {
-      c: 2,
-      cpp: 0,
-      python: 4,
-      digitalElectronics: 5,
-      verilog: 3,
-      computerArchitecture: 2,
-    };
-    // Manual: 5*(2/5) + 5*(0/5) + 25*(4/5) + 30*(5/5) + 20*(3/5) + 15*(2/5)
-    // = 2 + 0 + 20 + 30 + 12 + 6 = 70%
-    const res = analyzeSkillGap(skills, 'physical-design');
-    expect(res.readinessPercentage).toBe(70);
+  it('provides >= 10 MCQs in every one of the 11 interview areas plus 5 career prep guides', () => {
+    expect(INTERVIEW_AREAS).toHaveLength(11);
+    for (const area of INTERVIEW_AREAS) {
+      const questions = ALL_INTERVIEW_MCQS.filter((q) => q.area === area);
+      expect(questions.length).toBeGreaterThanOrEqual(10);
+    }
+    expect(CAREER_PREP_GUIDES).toHaveLength(5);
+    for (const c of COMPANIES) {
+      expect(c.disclaimer).toBe('Illustrative - verify on the official careers page');
+    }
   });
 });
-
