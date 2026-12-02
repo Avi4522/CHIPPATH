@@ -4,7 +4,7 @@ import { createEmptySkillRatings } from '../../data/skills';
 import { recommendCareers } from '../recommendations';
 import { generateRoadmap } from '../roadmapGenerator';
 import { analyzeSkillGap, calculateRoadmapProgress, getSkillGapStatus } from '../scoring';
-import { createFirstTimeState, createSeedDemoState, migrateV1ToV2, parseAndValidateState } from '../storage';
+import { createFirstTimeState, createSeedDemoState, LEGACY_V1_KEY, loadState, MIGRATION_BACKUP_KEY, migrateV1ToV2, parseAndValidateState, STORAGE_KEY } from '../storage';
 import { StudentProfile } from '../../types';
 
 describe('V2 Skill Gap Analyzer', () => {
@@ -278,5 +278,42 @@ describe('V1 -> V2 Migration & Storage Validation', () => {
   it('rejects corrupted JSON gracefully', () => {
     expect(parseAndValidateState('{bad-json')).toBeNull();
     expect(parseAndValidateState(JSON.stringify({ version: 99 }))).toBeNull();
+  });
+
+  it('backs up v1 data under chippath_state_v1_backup during loadState migration', () => {
+    const store: Record<string, string> = {};
+    const v1Json = JSON.stringify({
+      version: 1,
+      profile: {
+        name: 'Kiran Patel',
+        branch: 'ECE',
+        semester: 4,
+        knowledgeLevel: 'Intermediate',
+        skills: { c: 3, cpp: 2, python: 4, digitalElectronics: 4, verilog: 3, computerArchitecture: 2 },
+        preferredCareer: 'fpga-design',
+        onboardingCompleted: true,
+      },
+    });
+    store[LEGACY_V1_KEY] = v1Json;
+
+    const fakeWindow = {
+      localStorage: {
+        getItem: (k: string) => (k in store ? store[k] : null),
+        setItem: (k: string, v: string) => {
+          store[k] = v;
+        },
+      },
+    };
+    const origWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = fakeWindow;
+    try {
+      const loaded = loadState();
+      expect(loaded.version).toBe(2);
+      expect(loaded.profile.name).toBe('Kiran Patel');
+      expect(store[MIGRATION_BACKUP_KEY]).toBe(v1Json);
+      expect(store[STORAGE_KEY]).toBeDefined();
+    } finally {
+      (globalThis as { window?: unknown }).window = origWindow;
+    }
   });
 });
