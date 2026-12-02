@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
   Activity,
+  Award,
   BookOpen,
   Briefcase,
   ChevronLeft,
@@ -10,12 +11,10 @@ import {
   FolderKanban,
   LayoutDashboard,
   Map,
-  Menu,
-  Moon,
+  MoreHorizontal,
   Search,
-  Sliders,
+  Settings,
   Sparkles,
-  Sun,
   UserCircle,
   X,
 } from 'lucide-react';
@@ -30,39 +29,48 @@ interface NavItem {
   icon: React.FC<{ className?: string }>;
 }
 
-const NAV_ITEMS: NavItem[] = [
+const DESKTOP_NAV_ITEMS: NavItem[] = [
   { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/careers', label: 'Career Explorer', icon: Compass },
-  { to: '/generator', label: 'Roadmap Generator', icon: Sliders },
   { to: '/roadmap', label: 'My Roadmap', icon: Map },
   { to: '/skill-gap', label: 'Skill Gap Analyzer', icon: Activity },
-  { to: '/resources', label: 'Resource Library', icon: BookOpen },
+  { to: '/resources', label: 'Learning Resources', icon: BookOpen },
+  { to: '/certifications', label: 'NPTEL & Certifications', icon: Award },
   { to: '/projects', label: 'Project Explorer', icon: FolderKanban },
-  { to: '/internship', label: 'Internship Prep', icon: Briefcase },
-  { to: '/onboarding', label: 'Onboarding Wizard', icon: Sparkles },
+  { to: '/internship', label: 'Interview Preparation', icon: Briefcase },
   { to: '/profile', label: 'My Profile', icon: UserCircle },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
-const MOBILE_TABS: NavItem[] = [
-  { to: '/dashboard', label: 'Home', icon: LayoutDashboard },
+const MOBILE_BOTTOM_TABS: NavItem[] = [
+  { to: '/dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/roadmap', label: 'Roadmap', icon: Map },
   { to: '/careers', label: 'Careers', icon: Compass },
   { to: '/projects', label: 'Projects', icon: FolderKanban },
-  { to: '/profile', label: 'Profile', icon: UserCircle },
+];
+
+const MOBILE_MORE_ITEMS: NavItem[] = [
+  { to: '/skill-gap', label: 'Skill Gap Analyzer', icon: Activity },
+  { to: '/resources', label: 'Learning Resources', icon: BookOpen },
+  { to: '/certifications', label: 'NPTEL & Certifications', icon: Award },
+  { to: '/internship', label: 'Interview Preparation', icon: Briefcase },
+  { to: '/onboarding', label: 'Onboarding Wizard', icon: Sparkles },
+  { to: '/profile', label: 'My Profile', icon: UserCircle },
+  { to: '/settings', label: 'Settings', icon: Settings },
 ];
 
 export const AppShell: React.FC = () => {
-  const { state, dispatch } = useApp();
+  const { state } = useApp();
   const navigate = useNavigate();
   const location = useLocation();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
+  const [moreDrawerOpen, setMoreDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
 
   const currentCareer = CAREER_MAP[state.profile.preferredCareer];
 
   useEffect(() => {
-    setMobileDrawerOpen(false);
+    setMoreDrawerOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
@@ -78,9 +86,9 @@ export const AppShell: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-bg circuit-bg flex">
-      {/* Desktop Collapsible Sidebar */}
+      {/* Desktop Persistent Collapsible Sidebar */}
       <aside
-        className={`hidden lg:flex flex-col border-r border-border bg-surface/95 backdrop-blur-md sticky top-0 h-screen transition-all duration-200 z-30 ${
+        className={`hidden lg:flex flex-col border-r border-border bg-bg-secondary/95 backdrop-blur-md sticky top-0 h-screen transition-all duration-200 z-30 ${
           sidebarCollapsed ? 'w-20' : 'w-64'
         }`}
       >
@@ -97,7 +105,7 @@ export const AppShell: React.FC = () => {
             type="button"
             onClick={() => setSidebarCollapsed((c) => !c)}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="rounded-lg p-1.5 text-text-muted hover:bg-surface-elevated hover:text-text"
+            className="rounded-lg p-1.5 text-text-muted hover:bg-surface hover:text-text"
           >
             {sidebarCollapsed ? (
               <ChevronRight className="h-4 w-4" />
@@ -108,7 +116,7 @@ export const AppShell: React.FC = () => {
         </div>
 
         <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1" aria-label="Primary navigation">
-          {NAV_ITEMS.map((item) => {
+          {DESKTOP_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -118,8 +126,8 @@ export const AppShell: React.FC = () => {
                 className={({ isActive }) =>
                   `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                     isActive
-                      ? 'bg-primary/15 text-primary border border-primary/35 shadow-glow'
-                      : 'text-text-muted hover:bg-surface-elevated hover:text-text border border-transparent'
+                      ? 'bg-primary/15 text-primary border border-primary/40 shadow-glow'
+                      : 'text-text-muted hover:bg-surface hover:text-text border border-transparent'
                   } ${sidebarCollapsed ? 'justify-center' : ''}`
                 }
               >
@@ -132,15 +140,15 @@ export const AppShell: React.FC = () => {
 
         {!sidebarCollapsed && (
           <div className="p-3 border-t border-border">
-            <div className="rounded-xl bg-bg/70 border border-border p-3">
-              <p className="font-mono text-[10px] uppercase tracking-wider text-accent">
-                Active Target
+            <div className="rounded-xl bg-surface border border-border p-3">
+              <p className="font-mono text-[10px] uppercase tracking-wider text-primary-light">
+                Primary Career Goal
               </p>
               <p className="mt-0.5 truncate text-xs font-semibold text-text">
-                {currentCareer.title}
+                {state.profile.customCareerTitle || currentCareer.title}
               </p>
               <p className="mt-0.5 text-[11px] text-text-muted">
-                {state.profile.branch} • Sem {state.profile.semester}
+                {state.profile.branch} • Sem {state.profile.semester} ({state.profile.academicYear})
               </p>
             </div>
           </div>
@@ -150,60 +158,49 @@ export const AppShell: React.FC = () => {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Header */}
-        <header className="sticky top-0 z-20 h-16 border-b border-border bg-surface/90 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-3">
+        <header className="sticky top-0 z-20 h-16 border-b border-border bg-bg-secondary/90 backdrop-blur-md px-4 sm:px-6 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() => setMobileDrawerOpen(true)}
-              aria-label="Open navigation menu"
-              className="lg:hidden rounded-xl border border-border bg-surface-elevated p-2 text-text hover:border-primary/50"
-            >
-              <Menu className="h-5 w-5" />
-            </button>
             <div className="lg:hidden">
               <button
                 type="button"
                 onClick={() => navigate('/')}
                 aria-label="Go to landing page"
               >
-                <ChipLogo size={28} showWordmark={true} />
+                <ChipLogo size={28} showWordmark />
               </button>
             </div>
-            <div className="hidden md:flex items-center gap-2 rounded-full border border-border bg-bg px-3 py-1">
-              <span className="h-2 w-2 rounded-full bg-success animate-pulse" />
+            <div className="hidden md:flex items-center gap-2 rounded-full border border-border bg-surface px-3 py-1">
+              <span className="h-2 w-2 rounded-full bg-success" />
               <span className="font-mono text-xs text-text-muted">
-                Goal: <strong className="text-text">{currentCareer.shortTitle}</strong>
+                Goal:{' '}
+                <strong className="text-text">
+                  {state.profile.customCareerTitle || currentCareer.shortTitle}
+                </strong>
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={() => setSearchOpen(true)}
-              className="flex items-center gap-2 rounded-xl border border-border bg-bg px-3 py-2 text-xs sm:text-sm text-text-muted hover:border-primary/50 hover:text-text transition"
+              className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-xs sm:text-sm text-text-muted hover:border-primary/50 hover:text-text transition"
             >
-              <Search className="h-4 w-4 text-accent" />
-              <span className="hidden sm:inline">Search careers, topics, resources...</span>
+              <Search className="h-4 w-4 text-primary" />
+              <span className="hidden sm:inline">Search careers, topics, certs, projects...</span>
               <span className="sm:hidden">Search</span>
-              <kbd className="hidden md:inline-block rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] border border-border">
+              <kbd className="hidden md:inline-block rounded bg-bg px-1.5 py-0.5 font-mono text-[10px] border border-border">
                 Ctrl+K
               </kbd>
             </button>
 
-            <button
-              type="button"
-              onClick={() => dispatch({ type: 'TOGGLE_THEME' })}
-              aria-label={`Switch to ${state.theme === 'dark' ? 'light' : 'dark'} theme`}
-              className="rounded-xl border border-border bg-bg p-2 text-text hover:border-primary/50 transition"
-              title={`Theme: ${state.theme}`}
+            <NavLink
+              to="/onboarding"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-border bg-surface px-3 py-2 text-xs font-medium text-text hover:border-primary/50 transition"
             >
-              {state.theme === 'dark' ? (
-                <Sun className="h-4 w-4 text-warning" />
-              ) : (
-                <Moon className="h-4 w-4 text-primary" />
-              )}
-            </button>
+              <Sparkles className="h-3.5 w-3.5 text-primary-light" />
+              <span>{state.profile.onboardingCompleted ? 'Re-run Wizard' : 'Start Onboarding'}</span>
+            </NavLink>
           </div>
         </header>
 
@@ -213,32 +210,35 @@ export const AppShell: React.FC = () => {
         </main>
       </div>
 
-      {/* Mobile Drawer */}
-      {mobileDrawerOpen && (
+      {/* Mobile "More" Drawer */}
+      {moreDrawerOpen && (
         <div
-          className="fixed inset-0 z-50 lg:hidden flex"
+          className="fixed inset-0 z-50 lg:hidden flex justify-end"
           role="dialog"
           aria-modal="true"
-          aria-label="Mobile navigation drawer"
+          aria-label="More navigation options"
         >
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={() => setMobileDrawerOpen(false)}
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm"
+            onClick={() => setMoreDrawerOpen(false)}
           />
-          <div className="relative z-10 w-72 max-w-[82vw] bg-surface border-r border-border h-full flex flex-col p-4 shadow-soft">
+          <div className="relative z-10 w-72 max-w-[84vw] bg-bg-secondary border-l border-border h-full flex flex-col p-4 shadow-soft">
             <div className="flex items-center justify-between pb-4 border-b border-border">
-              <ChipLogo size={30} showWordmark />
+              <ChipLogo size={28} showWordmark />
               <button
                 type="button"
-                onClick={() => setMobileDrawerOpen(false)}
-                aria-label="Close menu"
-                className="rounded-lg p-1.5 text-text-muted hover:bg-surface-elevated"
+                onClick={() => setMoreDrawerOpen(false)}
+                aria-label="Close navigation drawer"
+                className="rounded-lg p-1.5 text-text-muted hover:bg-surface"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <nav className="mt-4 flex-1 overflow-y-auto space-y-1">
-              {NAV_ITEMS.map((item) => {
+            <p className="mt-4 px-2 font-mono text-[10px] uppercase tracking-wider text-text-muted">
+              More Sections
+            </p>
+            <nav className="mt-2 flex-1 overflow-y-auto space-y-1">
+              {MOBILE_MORE_ITEMS.map((item) => {
                 const Icon = item.icon;
                 return (
                   <NavLink
@@ -247,8 +247,8 @@ export const AppShell: React.FC = () => {
                     className={({ isActive }) =>
                       `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
                         isActive
-                          ? 'bg-primary/15 text-primary border border-primary/35'
-                          : 'text-text-muted hover:bg-surface-elevated hover:text-text'
+                          ? 'bg-primary/15 text-primary border border-primary/40'
+                          : 'text-text-muted hover:bg-surface hover:text-text'
                       }`
                     }
                   >
@@ -262,19 +262,19 @@ export const AppShell: React.FC = () => {
         </div>
       )}
 
-      {/* Mobile Bottom Tab Bar */}
+      {/* Mobile Bottom Tab Bar (4 items + More drawer) */}
       <nav
-        className="fixed bottom-0 inset-x-0 z-30 lg:hidden border-t border-border bg-surface/95 backdrop-blur-md px-2 py-1.5 flex items-center justify-around"
+        className="fixed bottom-0 inset-x-0 z-30 lg:hidden border-t border-border bg-bg-secondary/95 backdrop-blur-md px-1 py-1.5 flex items-center justify-around"
         aria-label="Mobile quick tabs"
       >
-        {MOBILE_TABS.map((tab) => {
+        {MOBILE_BOTTOM_TABS.map((tab) => {
           const Icon = tab.icon;
           return (
             <NavLink
               key={tab.to}
               to={tab.to}
               className={({ isActive }) =>
-                `flex flex-col items-center gap-0.5 rounded-xl px-3 py-1.5 text-[11px] font-medium transition ${
+                `flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition ${
                   isActive ? 'text-primary' : 'text-text-muted'
                 }`
               }
@@ -284,10 +284,20 @@ export const AppShell: React.FC = () => {
             </NavLink>
           );
         })}
+        <button
+          type="button"
+          onClick={() => setMoreDrawerOpen(true)}
+          aria-expanded={moreDrawerOpen}
+          className={`flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition ${
+            moreDrawerOpen ? 'text-primary' : 'text-text-muted'
+          }`}
+        >
+          <MoreHorizontal className="h-4 w-4" />
+          <span>More</span>
+        </button>
       </nav>
 
       <GlobalSearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
   );
 };
-

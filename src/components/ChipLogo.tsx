@@ -6,6 +6,8 @@ interface ChipLogoProps {
 }
 
 export const ChipLogo: React.FC<ChipLogoProps> = ({ size = 34, showWordmark = true }) => {
+  const gradId = React.useId();
+
   return (
     <div className="inline-flex items-center gap-2.5 select-none">
       <svg
@@ -28,19 +30,11 @@ export const ChipLogo: React.FC<ChipLogoProps> = ({ size = 34, showWordmark = tr
           strokeWidth="2"
         />
         {/* Silicon die */}
-        <rect
-          x="14"
-          y="14"
-          width="12"
-          height="12"
-          rx="2"
-          fill="url(#chipGrad)"
-          fillOpacity="0.9"
-        />
+        <rect x="14" y="14" width="12" height="12" rx="2" fill={`url(#${gradId})`} />
         {/* Die bond trace */}
         <path
           d="M17 20h6M20 17v6"
-          stroke="#0A1128"
+          stroke="#06070B"
           strokeWidth="1.6"
           strokeLinecap="round"
         />
@@ -54,28 +48,27 @@ export const ChipLogo: React.FC<ChipLogoProps> = ({ size = 34, showWordmark = tr
         {/* Left & right pins */}
         <path
           d="M4 14h5M4 20h5M4 26h5M31 14h5M31 20h5M31 26h5"
-          className="stroke-accent"
+          className="stroke-primary-light"
           strokeWidth="2"
           strokeLinecap="round"
         />
         <defs>
-          <linearGradient id="chipGrad" x1="14" y1="14" x2="26" y2="26" gradientUnits="userSpaceOnUse">
-            <stop stopColor="#2F80FF" />
-            <stop offset="1" stopColor="#22D3EE" />
+          <linearGradient id={gradId} x1="14" y1="14" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+            <stop stopColor="#8A6BFF" />
+            <stop offset="1" stopColor="#B49CFF" />
           </linearGradient>
         </defs>
       </svg>
       {showWordmark && (
         <div className="flex flex-col leading-none">
           <span className="font-heading text-lg font-bold tracking-tight text-text">
-            CHIP<span className="text-accent">PATH</span>
+            CHIP<span className="text-primary">PATH</span>
           </span>
           <span className="font-mono text-[10px] uppercase tracking-widest text-text-muted">
-            Silicon Roadmap
+            EC / ECE Guidance
           </span>
         </div>
       )}
     </div>
   );
 };
-

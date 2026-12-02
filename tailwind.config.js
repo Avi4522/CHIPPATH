@@ -1,17 +1,17 @@
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,ts,jsx,tsx}'],
-  darkMode: ['class', '[data-theme="dark"]'],
   theme: {
     extend: {
       colors: {
         bg: 'var(--color-bg)',
+        'bg-secondary': 'var(--color-bg-secondary)',
         surface: 'var(--color-surface)',
         'surface-elevated': 'var(--color-surface-elevated)',
         border: 'var(--color-border)',
         primary: 'var(--color-primary)',
+        'primary-light': 'var(--color-primary-light)',
         'primary-hover': 'var(--color-primary-hover)',
-        accent: 'var(--color-accent)',
         success: 'var(--color-success)',
         warning: 'var(--color-warning)',
         danger: 'var(--color-danger)',
@@ -24,15 +24,13 @@ export default {
         mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace'],
       },
       borderRadius: {
-        card: '18px',
+        card: '16px',
       },
       boxShadow: {
-        glow: '0 0 24px -4px rgba(47, 128, 255, 0.32)',
-        'glow-cyan': '0 0 20px -4px rgba(34, 211, 238, 0.28)',
-        soft: '0 8px 30px rgba(0, 0, 0, 0.16)',
+        glow: '0 0 24px -6px rgba(138, 107, 255, 0.35)',
+        soft: '0 10px 30px rgba(0, 0, 0, 0.32)',
       },
     },
   },
   plugins: [],
 };
-

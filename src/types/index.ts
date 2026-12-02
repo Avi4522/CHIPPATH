@@ -1,18 +1,60 @@
-export type Branch = 'ECE' | 'Electrical' | 'Computer Engineering' | 'Other';
+export type Branch = 'EC' | 'ECE';
+
+export type AcademicYear = '1st Year' | '2nd Year' | '3rd Year' | '4th Year';
 
 export type KnowledgeLevel = 'Beginner' | 'Intermediate' | 'Advanced';
 
-export type ThemeMode = 'dark' | 'light';
+export type SkillCategory =
+  | 'Programming'
+  | 'Electronics'
+  | 'VLSI and Semiconductors'
+  | 'Embedded Systems'
+  | 'Communication and Signal Processing';
 
-export type SkillKey =
+export type SkillId =
   | 'c'
   | 'cpp'
   | 'python'
+  | 'matlab'
+  | 'dsa'
+  | 'basicElectronics'
+  | 'analogElectronics'
   | 'digitalElectronics'
-  | 'verilog'
-  | 'computerArchitecture';
+  | 'digitalLogicDesign'
+  | 'microprocessors'
+  | 'microcontrollers'
+  | 'verilogHdl'
+  | 'systemVerilog'
+  | 'vhdl'
+  | 'rtlDesign'
+  | 'cmosDesign'
+  | 'fpgaDesign'
+  | 'sta'
+  | 'designVerification'
+  | 'arduino'
+  | 'esp32'
+  | 'embeddedC'
+  | 'armMicrocontrollers'
+  | 'iot'
+  | 'analogCommunication'
+  | 'digitalCommunication'
+  | 'signalProcessing'
+  | 'matlabSimulation';
 
-export type SkillRatings = Record<SkillKey, number>;
+export interface SkillDefinition {
+  id: SkillId;
+  label: string;
+  category: SkillCategory;
+}
+
+export type SkillRatings = Record<SkillId, number>;
+
+export interface CustomSkill {
+  id: string;
+  name: string;
+  category: SkillCategory | 'Custom';
+  rating: number;
+}
 
 export type CareerId =
   | 'rtl-design'
@@ -22,53 +64,123 @@ export type CareerId =
   | 'dft-engineer'
   | 'fpga-design'
   | 'semiconductor-device'
-  | 'embedded-systems';
+  | 'embedded-systems'
+  | 'hardware-design'
+  | 'pcb-design'
+  | 'communication-engineering'
+  | 'signal-processing'
+  | 'iot-engineering'
+  | 'robotics-automation';
 
 export type CareerCategory =
-  | 'Front-End Digital'
-  | 'Back-End & Silicon'
-  | 'Analog & Device'
-  | 'Systems & Hardware';
+  | 'VLSI & Silicon'
+  | 'Embedded & Hardware'
+  | 'Communication & DSP'
+  | 'Automation & Systems';
+
+export interface CareerRequiredSkill {
+  skillId: SkillId;
+  requiredLevel: 1 | 2 | 3 | 4 | 5;
+  weight: number;
+}
 
 export interface CareerProfile {
   id: CareerId;
   title: string;
   shortTitle: string;
+  roleTitle: string;
   category: CareerCategory;
   tagline: string;
-  overview: string;
-  skillWeights: Record<SkillKey, number>;
-  requiredTechnicalSkills: string[];
-  requiredSubjects: string[];
-  recommendedTools: string[];
+  introduction: string;
+  responsibilities: string[];
+  requiredSkills: CareerRequiredSkill[];
+  keySkillIds: SkillId[];
+  recommendedSemesters: [number, number];
+  recommendedLevels: KnowledgeLevel[];
+  academicSubjects: string[];
+  programmingLanguages: string[];
+  industryTools: string[];
   recommendedProjectIds: string[];
-  learningSequence: string[];
-  careerOpportunities: string[];
-  typicalRoles: string[];
+  learningResourceIds: string[];
+  internshipPreparation: string[];
+  careerProgression: string[];
   keyTags: string[];
+}
+
+export interface CareerRecommendation {
+  career: CareerProfile;
+  matchScore: number;
+  skillFitScore: number;
+  interestScore: number;
+  overlapScore: number;
+  semesterLevelScore: number;
+  isPrimaryGoal: boolean;
+  reasons: string[];
+}
+
+export type LearningMethod =
+  | 'Video Lectures'
+  | 'Hands-On Projects'
+  | 'Reading & Docs'
+  | 'Mixed';
+
+export type CourseBudgetPreference = 'Free Only' | 'Open to Paid';
+
+export interface StudyPreferences {
+  hoursPerDay: number;
+  learningMethod: LearningMethod;
+  targetTimelineWeeks: number;
+  preferredLanguage: string;
+  courseBudget: CourseBudgetPreference;
+}
+
+export interface StudentProfile {
+  name: string;
+  college: string;
+  branch: Branch;
+  semester: number;
+  academicYear: AcademicYear;
+  knowledgeLevel: KnowledgeLevel;
+  skills: SkillRatings;
+  selectedSkillIds: SkillId[];
+  customSkills: CustomSkill[];
+  justStarting: boolean;
+  preferredCareer: CareerId;
+  additionalInterests: CareerId[];
+  customCareerTitle: string | null;
+  studyPreferences: StudyPreferences;
+  onboardingCompleted: boolean;
+  isDemoProfile: boolean;
 }
 
 export type RoadmapPhaseTitle =
   | 'Fundamentals'
-  | 'Core Technical Subjects'
-  | 'Programming and Tools'
-  | 'Advanced Technical Skills'
+  | 'Core Electronics and Technical Subjects'
+  | 'Programming and Industry Tools'
+  | 'Specialization Skills'
   | 'Practical Projects'
+  | 'Advanced Projects and Portfolio'
   | 'Internship and Interview Preparation';
 
 export interface BaseRoadmapTopic {
   id: string;
-  title: string;
-  learningObjective: string;
-  relatedSkill: SkillKey | null;
-  tier: 'intro' | 'core' | 'advanced';
-  baseHours: number;
-  recommendedResourceIds: string[];
+  name: string;
+  explanation: string;
+  whyItMatters: string;
+  prerequisites: string[];
+  resources: string[];
+  recommendedCourses: string[];
+  practicalExercises: string[];
+  miniProjects: string[];
+  estimatedHours: number;
+  mappedSkill: SkillId | null;
+  core: boolean;
+  recommendedSemesters: [number, number];
 }
 
 export interface BaseRoadmapPhase {
   id: string;
-  phaseNumber: 1 | 2 | 3 | 4 | 5 | 6;
+  phaseNumber: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   title: RoadmapPhaseTitle;
   summary: string;
   topics: BaseRoadmapTopic[];
@@ -79,27 +191,28 @@ export interface CareerRoadmapTemplate {
   phases: BaseRoadmapPhase[];
 }
 
-export type TopicAdaptation =
-  | 'Core'
-  | 'Shortened (Strong skill >= 4)'
-  | 'Expanded (Focus area <= 2)'
-  | 'Skipped (Mastered >= 4)';
+export type TopicStatusTag =
+  | 'Priority (0-1)'
+  | 'Standard'
+  | 'Quick review'
+  | 'Skipped (Mastered 5)';
 
 export interface GeneratedRoadmapTopic extends BaseRoadmapTopic {
   adjustedHours: number;
-  adaptation: TopicAdaptation;
+  statusTag: TopicStatusTag;
   skipped: boolean;
+  aheadOfSyllabus: boolean;
+  prerequisiteCheck: boolean;
+  reason: string;
 }
 
 export interface GeneratedRoadmapPhase {
   id: string;
-  phaseNumber: 1 | 2 | 3 | 4 | 5 | 6;
+  phaseNumber: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   title: RoadmapPhaseTitle;
   summary: string;
   estimatedHours: number;
-  estimatedWeeks: number;
   topics: GeneratedRoadmapTopic[];
-  skippedTopics: GeneratedRoadmapTopic[];
 }
 
 export interface RoadmapConfig {
@@ -107,69 +220,145 @@ export interface RoadmapConfig {
   skillLevel: KnowledgeLevel;
   hoursPerDay: number;
   targetWeeks: number;
+  coreOnlyMode: boolean;
 }
 
-export interface RoadmapPlanSummary {
-  totalBaseHours: number;
-  totalAdaptedHours: number;
-  targetBudgetHours: number;
-  scalingFactor: number;
-  skippedCount: number;
-  shortenedCount: number;
-  expandedCount: number;
-  strongSkills: SkillKey[];
-  weakSkills: SkillKey[];
-  explanation: string;
+export interface RoadmapFeasibility {
+  availableHours: number;
+  requiredHours: number;
+  coreOnlyHours: number;
+  isFeasible: boolean;
+  shortfallHours: number;
+  assumptionNote: string;
 }
 
 export interface GeneratedRoadmap {
   config: RoadmapConfig;
   generatedAt: string;
   phases: GeneratedRoadmapPhase[];
-  summary: RoadmapPlanSummary;
+  feasibility: RoadmapFeasibility;
+  planReasoning: string;
 }
 
-export type ResourceTopicGroup =
+export type CertificationPlatform =
+  | 'NPTEL'
+  | 'SWAYAM'
+  | 'Coursera'
+  | 'edX'
+  | 'Udemy'
+  | 'Cisco Networking Academy'
+  | 'MATLAB Academy';
+
+export interface CertificationCourse {
+  id: string;
+  title: string;
+  platform: CertificationPlatform;
+  specialization: CareerId;
+  description: string;
+  difficulty: KnowledgeLevel;
+  duration: string | null;
+  url: string | null;
+  certificateInfo: string | null;
+  isFreeFriendly: boolean;
+}
+
+export type ResourceCategory =
+  | 'Basic Electronics'
+  | 'Analog Electronics'
   | 'Digital Electronics'
   | 'Computer Organization and Architecture'
+  | 'Digital Communication'
+  | 'Signal Processing'
+  | 'C and C++'
+  | 'Data Structures'
   | 'Verilog HDL'
   | 'SystemVerilog'
-  | 'CMOS and VLSI Design'
-  | 'Static Timing Analysis'
-  | 'Design Verification'
-  | 'FPGA Design';
+  | 'VLSI Design'
+  | 'CMOS Design'
+  | 'FPGA Design'
+  | 'Embedded Systems'
+  | 'Microcontrollers';
 
-export type ResourceSourceType =
-  | 'NPTEL'
+export type ResourceType =
+  | 'Video Lectures'
   | 'Free Course'
-  | 'YouTube Channel'
-  | 'Official Docs'
-  | 'Book'
-  | 'Practice Platform';
+  | 'Reference Book'
+  | 'Documentation'
+  | 'Practice Platform'
+  | 'Simulation Tool'
+  | 'Official Software';
 
 export interface LearningResource {
   id: string;
   name: string;
-  topic: ResourceTopicGroup;
-  sourceType: ResourceSourceType;
-  level: KnowledgeLevel;
+  category: ResourceCategory;
+  resourceType: ResourceType;
+  difficulty: KnowledgeLevel;
   description: string;
   url: string | null;
-  searchHint?: string;
 }
 
-export type ProjectStatus = 'Not started' | 'In progress' | 'Done';
+export type ProjectStatus = 'Not started' | 'In progress' | 'Completed';
 
 export interface SemiconductorProject {
   id: string;
   title: string;
-  description: string;
+  problemStatement: string;
+  overview: string;
   difficulty: KnowledgeLevel;
-  requiredSkills: string[];
-  skillKeys: SkillKey[];
-  toolsRequired: string[];
-  expectedOutcome: string;
+  requiredComponents: string[];
+  technicalPrerequisites: string[];
+  toolsAndSoftware: string[];
+  implementationSteps: string[];
+  expectedOutput: string;
+  learningOutcomes: string[];
+  githubReference: string | null;
   recommendedCareers: CareerId[];
+  mappedSkills: SkillId[];
+}
+
+export interface ProjectTrackerEntry {
+  status: ProjectStatus;
+  saved: boolean;
+  portfolioUrl: string;
+}
+
+export type InterviewArea =
+  | 'Digital Electronics'
+  | 'COA'
+  | 'Verilog HDL'
+  | 'SystemVerilog'
+  | 'VLSI'
+  | 'Embedded Systems'
+  | 'Analog Electronics'
+  | 'Communication Systems'
+  | 'Programming'
+  | 'Aptitude'
+  | 'HR';
+
+export interface InterviewMcq {
+  id: string;
+  area: InterviewArea;
+  difficulty: KnowledgeLevel;
+  question: string;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+  explanation: string;
+}
+
+export interface QuizProgressEntry {
+  selectedAnswers: Record<string, number>;
+  submitted: boolean;
+  score: number;
+  total: number;
+}
+
+export interface CareerPrepGuide {
+  id: string;
+  careerTitle: string;
+  focusTopics: string[];
+  roundStructure: string[];
+  proTips: string[];
 }
 
 export interface SemiconductorCompany {
@@ -182,54 +371,20 @@ export interface SemiconductorCompany {
   disclaimer: 'Illustrative - verify on the official careers page';
 }
 
-export type InterviewCategory = 'Verilog' | 'Digital Electronics' | 'COA';
-
-export interface InterviewQuestion {
-  id: string;
-  category: InterviewCategory;
-  difficulty: KnowledgeLevel;
-  question: string;
-  answerHint: string;
-  keyConcepts: string[];
-}
-
 export interface WeeklyActivityPoint {
   week: string;
   hours: number;
   topicsCompleted: number;
 }
 
-export interface StudentProfile {
-  name: string;
-  branch: Branch;
-  semester: number;
-  knowledgeLevel: KnowledgeLevel;
-  skills: SkillRatings;
-  preferredCareer: CareerId;
-  onboardingCompleted: boolean;
-}
-
-export interface AppState {
-  version: number;
-  theme: ThemeMode;
-  profile: StudentProfile;
-  roadmapConfig: RoadmapConfig;
-  generatedRoadmap: GeneratedRoadmap;
-  completedTopicIds: string[];
-  completedResourceIds: string[];
-  projectStatuses: Record<string, ProjectStatus>;
-  resumeChecklistIds: string[];
-  portfolioChecklistIds: string[];
-  weeklyProgress: WeeklyActivityPoint[];
-  lastActivityLabel: string;
-}
-
-export type SkillStatusLabel = 'Completed' | 'Needs Improvement' | 'Missing';
+export type SkillStatusLabel = 'Strong' | 'Needs Improvement' | 'Missing';
 
 export interface SkillAnalysisItem {
-  key: SkillKey;
+  skillId: SkillId;
   label: string;
-  score: number;
+  category: SkillCategory;
+  currentLevel: number;
+  requiredLevel: number;
   weight: number;
   status: SkillStatusLabel;
   weightedContributionPct: number;
@@ -240,10 +395,31 @@ export interface SkillGapResult {
   careerTitle: string;
   readinessPercentage: number;
   items: SkillAnalysisItem[];
-  completed: SkillAnalysisItem[];
+  strong: SkillAnalysisItem[];
   needsImprovement: SkillAnalysisItem[];
   missing: SkillAnalysisItem[];
-  recommendedNextSteps: string[];
+  recommendedNextActions: string[];
+  calculationExplanation: string;
+}
+
+export interface AppState {
+  version: number;
+  reducedMotion: boolean;
+  profile: StudentProfile;
+  roadmapConfig: RoadmapConfig;
+  generatedRoadmap: GeneratedRoadmap;
+  completedTopicIds: string[];
+  reviewAnywayTopicIds: string[];
+  completedResourceIds: string[];
+  savedResourceIds: string[];
+  completedCourseIds: string[];
+  savedCourseIds: string[];
+  projectTrackers: Record<string, ProjectTrackerEntry>;
+  quizProgress: Record<string, QuizProgressEntry>;
+  resumeChecklistIds: string[];
+  portfolioChecklistIds: string[];
+  weeklyProgress: WeeklyActivityPoint[];
+  lastActivityLabel: string;
 }
 
 export interface ToastMessage {
@@ -252,4 +428,3 @@ export interface ToastMessage {
   title: string;
   description?: string;
 }
-

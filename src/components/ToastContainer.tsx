@@ -8,7 +8,7 @@ export const ToastContainer: React.FC = () => {
 
   const iconMap = {
     success: <CheckCircle2 className="h-4 w-4 text-success shrink-0" />,
-    info: <Info className="h-4 w-4 text-accent shrink-0" />,
+    info: <Info className="h-4 w-4 text-primary-light shrink-0" />,
     warning: <TriangleAlert className="h-4 w-4 text-warning shrink-0" />,
     error: <AlertCircle className="h-4 w-4 text-danger shrink-0" />,
   };
@@ -48,4 +48,3 @@ export const ToastContainer: React.FC = () => {
     </div>
   );
 };
-
