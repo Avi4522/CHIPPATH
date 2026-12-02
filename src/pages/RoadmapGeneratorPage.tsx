@@ -1,9 +1,9 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Calculator, Clock, Info, Sliders, Sparkles } from 'lucide-react';
+import { AlertTriangle, Clock, Info, Sliders, Sparkles } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { CAREERS, SKILL_LABELS } from '../data/careers';
 import { useApp } from '../context/AppContext';
+import { CAREERS } from '../data/careers';
 import { generateRoadmap } from '../lib/roadmapGenerator';
 import { CareerId, KnowledgeLevel } from '../types';
 
@@ -17,32 +17,42 @@ export const RoadmapGeneratorPage: React.FC = () => {
   const [skillLevel, setSkillLevel] = useState<KnowledgeLevel>(state.roadmapConfig.skillLevel);
   const [hoursPerDay, setHoursPerDay] = useState<string>(String(state.roadmapConfig.hoursPerDay));
   const [targetWeeks, setTargetWeeks] = useState<string>(String(state.roadmapConfig.targetWeeks));
+  const [coreOnlyMode, setCoreOnlyMode] = useState<boolean>(state.roadmapConfig.coreOnlyMode);
   const [errors, setErrors] = useState<{ hours?: string; weeks?: string }>({});
 
   const validate = (): boolean => {
-    const next: { hours?: string; weeks?: string } = {};
+    const next: typeof errors = {};
     const h = Number(hoursPerDay);
     const w = Number(targetWeeks);
-
     if (!hoursPerDay.trim() || Number.isNaN(h) || h < 0.5 || h > 12) {
       next.hours = 'Enter study hours per day between 0.5 and 12.';
     }
     if (!targetWeeks.trim() || !Number.isInteger(w) || w < 4 || w > 52) {
-      next.weeks = 'Enter target completion duration between 4 and 52 weeks.';
+      next.weeks = 'Enter target weeks between 4 and 52.';
     }
-
     setErrors(next);
     return Object.keys(next).length === 0;
   };
 
-  const previewRoadmap = useMemo(() => {
+  const preview = useMemo(() => {
     const h = Math.min(12, Math.max(0.5, Number(hoursPerDay) || 2));
-    const w = Math.min(52, Math.max(4, Math.round(Number(targetWeeks) || 12)));
+    const w = Math.min(52, Math.max(4, Math.round(Number(targetWeeks) || 16)));
     return generateRoadmap(
-      { careerId, skillLevel, hoursPerDay: h, targetWeeks: w },
-      state.profile.skills
+      { careerId, skillLevel, hoursPerDay: h, targetWeeks: w, coreOnlyMode },
+      state.profile.skills,
+      state.profile.semester,
+      state.reviewAnywayTopicIds
     );
-  }, [careerId, skillLevel, hoursPerDay, targetWeeks, state.profile.skills]);
+  }, [
+    careerId,
+    skillLevel,
+    hoursPerDay,
+    targetWeeks,
+    coreOnlyMode,
+    state.profile.skills,
+    state.profile.semester,
+    state.reviewAnywayTopicIds,
+  ]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -55,12 +65,13 @@ export const RoadmapGeneratorPage: React.FC = () => {
         skillLevel,
         hoursPerDay: Number(hoursPerDay),
         targetWeeks: Number(targetWeeks),
+        coreOnlyMode,
       },
     });
     pushToast({
       type: 'success',
-      title: 'Personalized Roadmap Generated',
-      description: `${previewRoadmap.summary.targetBudgetHours} study hours distributed across 6 phases.`,
+      title: '7-Phase Roadmap Generated',
+      description: `${preview.feasibility.requiredHours} hrs across 7 phases.`,
     });
     navigate('/roadmap');
   };
@@ -72,14 +83,14 @@ export const RoadmapGeneratorPage: React.FC = () => {
       className="space-y-6"
     >
       <div>
-        <span className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-accent">
-          <Sliders className="h-3.5 w-3.5" /> Rule-Based Plan Engine
+        <span className="inline-flex items-center gap-1.5 font-mono text-xs uppercase tracking-wider text-primary-light">
+          <Sliders className="h-3.5 w-3.5 text-primary" /> Deterministic Roadmap Configurator
         </span>
         <h1 className="mt-1 font-heading text-2xl sm:text-3xl font-bold text-text">
-          Roadmap Generator
+          Customize &amp; Regenerate Roadmap
         </h1>
         <p className="mt-1 text-sm text-text-muted">
-          Configure your target career, current skill level, and weekly study bandwidth. Topics adapt automatically to your skill ratings.
+          Tune your career specialization, daily study hours, and target timeline (assuming 6 study days per week).
         </p>
       </div>
 
@@ -87,7 +98,7 @@ export const RoadmapGeneratorPage: React.FC = () => {
         <form onSubmit={handleSubmit} noValidate className="lg:col-span-6 chip-card p-6 space-y-5">
           <div>
             <label htmlFor="gen-career" className="block text-sm font-medium text-text">
-              Target Semiconductor Career
+              Target Career Specialization (14 Tracks)
             </label>
             <select
               id="gen-career"
@@ -104,17 +115,17 @@ export const RoadmapGeneratorPage: React.FC = () => {
           </div>
 
           <div>
-            <span className="block text-sm font-medium text-text mb-2">Current Skill Level</span>
+            <span className="block text-sm font-medium text-text mb-2">Current Level</span>
             <div className="grid grid-cols-3 gap-2.5">
               {LEVELS.map((lvl) => (
                 <button
                   key={lvl}
                   type="button"
                   onClick={() => setSkillLevel(lvl)}
-                  className={`rounded-xl border px-3 py-2.5 text-xs sm:text-sm font-medium transition ${
+                  className={`rounded-xl border px-3 py-2 text-xs sm:text-sm font-medium transition ${
                     skillLevel === lvl
-                      ? 'border-primary bg-primary/15 text-primary'
-                      : 'border-border bg-bg text-text-muted hover:text-text'
+                      ? 'border-primary bg-primary/15 text-primary-light'
+                      : 'border-border bg-bg text-text-muted'
                   }`}
                 >
                   {lvl}
@@ -126,7 +137,7 @@ export const RoadmapGeneratorPage: React.FC = () => {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label htmlFor="gen-hours" className="block text-sm font-medium text-text">
-                Study Hours / Day (0.5–12)
+                Hours / Day (0.5–12)
               </label>
               <input
                 id="gen-hours"
@@ -135,17 +146,13 @@ export const RoadmapGeneratorPage: React.FC = () => {
                 min={0.5}
                 max={12}
                 value={hoursPerDay}
-                onChange={(e) => {
-                  setHoursPerDay(e.target.value);
-                  if (errors.hours) setErrors((p) => ({ ...p, hours: undefined }));
-                }}
-                aria-invalid={Boolean(errors.hours)}
+                onChange={(e) => setHoursPerDay(e.target.value)}
                 className={`mt-1.5 w-full rounded-xl border bg-bg px-4 py-2.5 text-sm text-text focus:outline-none ${
                   errors.hours ? 'border-danger' : 'border-border focus:border-primary'
                 }`}
               />
               {errors.hours && (
-                <p className="mt-1.5 text-xs font-medium text-danger" role="alert">
+                <p className="mt-1 text-xs text-danger" role="alert">
                   {errors.hours}
                 </p>
               )}
@@ -153,7 +160,7 @@ export const RoadmapGeneratorPage: React.FC = () => {
 
             <div>
               <label htmlFor="gen-weeks" className="block text-sm font-medium text-text">
-                Target Duration (4–52 Weeks)
+                Target Weeks (4–52)
               </label>
               <input
                 id="gen-weeks"
@@ -161,100 +168,75 @@ export const RoadmapGeneratorPage: React.FC = () => {
                 min={4}
                 max={52}
                 value={targetWeeks}
-                onChange={(e) => {
-                  setTargetWeeks(e.target.value);
-                  if (errors.weeks) setErrors((p) => ({ ...p, weeks: undefined }));
-                }}
-                aria-invalid={Boolean(errors.weeks)}
+                onChange={(e) => setTargetWeeks(e.target.value)}
                 className={`mt-1.5 w-full rounded-xl border bg-bg px-4 py-2.5 text-sm text-text focus:outline-none ${
                   errors.weeks ? 'border-danger' : 'border-border focus:border-primary'
                 }`}
               />
               {errors.weeks && (
-                <p className="mt-1.5 text-xs font-medium text-danger" role="alert">
+                <p className="mt-1 text-xs text-danger" role="alert">
                   {errors.weeks}
                 </p>
               )}
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-bg p-4 flex items-start gap-3">
-            <Info className="h-4 w-4 text-accent shrink-0 mt-0.5" />
-            <p className="text-xs text-text-muted leading-relaxed">
-              Personalization uses your saved skill sliders (Strong ≥ 4:{' '}
-              {previewRoadmap.summary.strongSkills.length > 0
-                ? previewRoadmap.summary.strongSkills.map((k) => SKILL_LABELS[k]).join(', ')
-                : 'None'}
-              ; Weak ≤ 2:{' '}
-              {previewRoadmap.summary.weakSkills.length > 0
-                ? previewRoadmap.summary.weakSkills.map((k) => SKILL_LABELS[k]).join(', ')
-                : 'None'}
-              ). Edit sliders anytime in Profile.
-            </p>
-          </div>
+          <label className="flex items-center justify-between rounded-xl border border-border bg-bg p-3.5 cursor-pointer">
+            <div>
+              <p className="text-sm font-medium text-text">Focus on Core Topics Only</p>
+              <p className="text-xs text-text-muted">
+                Filters out optional modules to fit tighter schedules.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              checked={coreOnlyMode}
+              onChange={(e) => setCoreOnlyMode(e.target.checked)}
+              className="h-4 w-4 accent-primary"
+            />
+          </label>
 
           <button
             type="submit"
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-white hover:bg-primary-hover shadow-glow transition"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl purple-gradient-bg px-5 py-3 text-sm font-semibold text-white shadow-glow transition hover:opacity-95"
           >
-            <Sparkles className="h-4 w-4" /> Save & View My Learning Roadmap
+            <Sparkles className="h-4 w-4" /> Save &amp; Open 7-Phase Roadmap
           </button>
         </form>
 
-        {/* Live Calculation Preview */}
-        <div className="lg:col-span-6 chip-card p-6 space-y-5">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Calculator className="h-5 w-5 text-accent" />
-              <h2 className="font-heading text-lg font-semibold text-text">
-                Why This Plan (Live Preview)
-              </h2>
-            </div>
-            <span className="rounded-lg border border-primary/30 bg-primary/10 px-2.5 py-1 font-mono text-[11px] text-primary">
-              Rule-Based Engine
-            </span>
+        {/* Preview */}
+        <div className="lg:col-span-6 chip-card p-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <Info className="h-5 w-5 text-primary" />
+            <h2 className="font-heading text-lg font-semibold text-text">
+              Live Plan &amp; Feasibility Preview
+            </h2>
           </div>
 
-          <p className="text-xs sm:text-sm leading-relaxed text-text-muted rounded-xl border border-border bg-bg p-4">
-            {previewRoadmap.summary.explanation}
+          <p className="rounded-xl border border-border bg-bg p-4 text-xs sm:text-sm text-text-muted leading-relaxed">
+            {preview.planReasoning}
           </p>
 
-          <div className="grid grid-cols-3 gap-3 text-center">
-            <div className="rounded-xl border border-border bg-bg p-3">
-              <p className="font-mono text-[11px] text-text-muted">Skipped (≥4)</p>
-              <p className="mt-1 font-heading text-xl font-bold text-success">
-                {previewRoadmap.summary.skippedCount}
-              </p>
+          {!preview.feasibility.isFeasible && (
+            <div className="rounded-xl border border-warning/40 bg-warning/10 p-3.5 flex items-start gap-2.5 text-xs text-warning">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>
+                Shortfall of {preview.feasibility.shortfallHours} hrs ({preview.feasibility.requiredHours}h required vs. {preview.feasibility.availableHours}h available). Consider increasing hours, extending weeks, or enabling Core Topics Only.
+              </span>
             </div>
-            <div className="rounded-xl border border-border bg-bg p-3">
-              <p className="font-mono text-[11px] text-text-muted">Shortened (≥4)</p>
-              <p className="mt-1 font-heading text-xl font-bold text-accent">
-                {previewRoadmap.summary.shortenedCount}
-              </p>
-            </div>
-            <div className="rounded-xl border border-border bg-bg p-3">
-              <p className="font-mono text-[11px] text-text-muted">Expanded (≤2)</p>
-              <p className="mt-1 font-heading text-xl font-bold text-warning">
-                {previewRoadmap.summary.expandedCount}
-              </p>
-            </div>
-          </div>
+          )}
 
-          <div className="space-y-2.5">
-            <p className="font-mono text-xs uppercase tracking-wider text-text-muted">
-              Phase Time Allocation Preview
-            </p>
-            {previewRoadmap.phases.map((phase) => (
+          <div className="space-y-2">
+            {preview.phases.map((p) => (
               <div
-                key={phase.id}
-                className="flex items-center justify-between rounded-xl border border-border bg-bg/70 px-3.5 py-2.5 text-xs"
+                key={p.id}
+                className="flex items-center justify-between rounded-xl border border-border bg-bg/70 px-3.5 py-2 text-xs"
               >
                 <span className="font-medium text-text truncate pr-2">
-                  Phase {phase.phaseNumber}: {phase.title}
+                  Phase {p.phaseNumber}: {p.title}
                 </span>
-                <span className="inline-flex items-center gap-1.5 font-mono text-accent shrink-0">
-                  <Clock className="h-3.5 w-3.5" />
-                  {phase.estimatedHours}h (~{phase.estimatedWeeks}w)
+                <span className="inline-flex items-center gap-1 font-mono text-primary-light shrink-0">
+                  <Clock className="h-3.5 w-3.5" /> {p.estimatedHours}h
                 </span>
               </div>
             ))}
@@ -264,4 +246,3 @@ export const RoadmapGeneratorPage: React.FC = () => {
     </motion.div>
   );
 };
-

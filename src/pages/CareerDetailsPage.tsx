@@ -4,16 +4,20 @@ import {
   ArrowLeft,
   BookOpen,
   Briefcase,
+  Code2,
   Cpu,
   FolderKanban,
-  ListOrdered,
   Sparkles,
+  TrendingUp,
   Wrench,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { CAREER_MAP, SKILL_KEYS, SKILL_LABELS } from '../data/careers';
-import { PROJECTS } from '../data/projects';
 import { useApp } from '../context/AppContext';
+import { CAREER_MAP } from '../data/careers';
+import { PROJECTS } from '../data/projects';
+import { RESOURCES } from '../data/resources';
+import { SKILL_MAP } from '../data/skills';
+import { scoreCareerForStudent } from '../lib/recommendations';
 import { analyzeSkillGap } from '../lib/scoring';
 import { CareerId } from '../types';
 
@@ -27,13 +31,10 @@ export const CareerDetailsPage: React.FC = () => {
   if (!career) {
     return (
       <div className="chip-card p-10 text-center space-y-3">
-        <h1 className="font-heading text-xl font-bold text-text">Career Track Not Found</h1>
-        <p className="text-sm text-text-muted">
-          The requested semiconductor track does not exist.
-        </p>
+        <h1 className="font-heading text-xl font-bold text-text">Specialization Not Found</h1>
         <Link
           to="/careers"
-          className="inline-flex items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-white"
+          className="inline-flex items-center gap-2 rounded-xl purple-gradient-bg px-4 py-2 text-sm font-semibold text-white"
         >
           <ArrowLeft className="h-4 w-4" /> Back to Career Explorer
         </Link>
@@ -42,9 +43,11 @@ export const CareerDetailsPage: React.FC = () => {
   }
 
   const gap = analyzeSkillGap(state.profile.skills, career.id);
+  const rec = scoreCareerForStudent(state.profile, career);
   const careerProjects = PROJECTS.filter((p) => career.recommendedProjectIds.includes(p.id));
+  const careerResources = RESOURCES.filter((r) => career.learningResourceIds.includes(r.id));
 
-  const handleGenerateMyRoadmap = () => {
+  const handleGenerate = () => {
     dispatch({
       type: 'GENERATE_ROADMAP',
       payload: {
@@ -54,8 +57,8 @@ export const CareerDetailsPage: React.FC = () => {
     });
     pushToast({
       type: 'success',
-      title: `Roadmap Generated for ${career.shortTitle}`,
-      description: 'Scaled to your daily study hours and current skill ratings.',
+      title: `7-Phase Roadmap Ready`,
+      description: `Personalized for ${career.title}.`,
     });
     navigate('/roadmap');
   };
@@ -71,130 +74,136 @@ export const CareerDetailsPage: React.FC = () => {
           to="/careers"
           className="inline-flex items-center gap-1.5 text-sm font-medium text-text-muted hover:text-text"
         >
-          <ArrowLeft className="h-4 w-4" /> All Careers
+          <ArrowLeft className="h-4 w-4" /> Back to Career Explorer
         </Link>
-        <span className="rounded-full border border-border bg-surface px-3 py-1 font-mono text-xs text-accent">
-          {career.category}
+        <span className="rounded-full border border-border bg-surface px-3 py-1 font-mono text-xs text-primary-light">
+          {career.category} • Recommended Sem {career.recommendedSemesters[0]}–
+          {career.recommendedSemesters[1]}
         </span>
       </div>
 
-      {/* Hero Card */}
+      {/* Hero Summary */}
       <section className="chip-card p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
         <div className="space-y-3 max-w-3xl">
           <h1 className="font-heading text-2xl sm:text-3xl font-bold text-text">
-            {career.title}
+            {career.title} <span className="text-text-muted font-normal text-lg">({career.roleTitle})</span>
           </h1>
           <p className="text-sm sm:text-base text-text-muted leading-relaxed">
-            {career.overview}
+            {career.introduction}
           </p>
-          <div className="flex flex-wrap gap-2 pt-1">
-            {career.keyTags.map((tag) => (
-              <span
-                key={tag}
-                className="rounded-lg border border-border bg-bg px-2.5 py-1 font-mono text-xs text-accent"
-              >
-                {tag}
-              </span>
-            ))}
+          <div className="space-y-1.5 pt-1">
+            <p className="font-mono text-xs uppercase tracking-wider text-primary-light">
+              Core Responsibilities
+            </p>
+            <ul className="space-y-1">
+              {career.responsibilities.map((r) => (
+                <li key={r} className="text-xs sm:text-sm text-text-muted flex items-start gap-2">
+                  <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
+                  <span>{r}</span>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
 
-        <div className="flex flex-col gap-3 shrink-0 min-w-[230px] rounded-2xl border border-border bg-bg p-5">
-          <div className="text-center">
-            <span className="font-mono text-xs text-text-muted">Current Skill Readiness</span>
-            <p className="mt-1 font-heading text-3xl font-bold text-primary">
-              {gap.readinessPercentage}%
+        <div className="shrink-0 min-w-[240px] rounded-2xl border border-border bg-bg p-5 space-y-3 text-center">
+          <div>
+            <span className="font-mono text-xs text-text-muted">Match Score / Skill Readiness</span>
+            <p className="mt-1 font-heading text-3xl font-bold text-primary-light">
+              {rec.matchScore}/100{' '}
+              <span className="text-base font-mono text-text-muted">
+                ({gap.readinessPercentage}%)
+              </span>
             </p>
           </div>
           <button
             type="button"
-            onClick={handleGenerateMyRoadmap}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-primary-hover shadow-glow transition"
+            onClick={handleGenerate}
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl purple-gradient-bg px-4 py-2.5 text-sm font-semibold text-white shadow-glow transition hover:opacity-95"
           >
-            <Sparkles className="h-4 w-4" /> Generate my roadmap
+            <Sparkles className="h-4 w-4" /> Generate My Roadmap
           </button>
           <Link
-            to="/generator"
-            className="text-center text-xs font-medium text-text-muted hover:text-text underline"
+            to="/skill-gap"
+            onClick={() => dispatch({ type: 'SET_TARGET_CAREER', payload: career.id })}
+            className="block text-xs font-medium text-text-muted hover:text-text underline"
           >
-            Customize hours & weeks first
+            Inspect Skill Gap Breakdown
           </Link>
         </div>
       </section>
 
-      {/* Skills & Weights + Subjects */}
+      {/* Required Skills + Subjects / Languages / Tools */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="chip-card p-6 space-y-4">
           <div className="flex items-center gap-2">
             <Cpu className="h-5 w-5 text-primary" />
             <h2 className="font-heading text-lg font-semibold text-text">
-              Required Technical Skills
+              Required Skills (Level &amp; Weight)
             </h2>
           </div>
-          <ul className="space-y-2">
-            {career.requiredTechnicalSkills.map((skill) => (
-              <li
-                key={skill}
-                className="flex items-start gap-2.5 text-sm text-text-muted"
-              >
-                <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-accent shrink-0" />
-                <span>{skill}</span>
-              </li>
-            ))}
-          </ul>
-
-          <div className="pt-3 border-t border-border">
-            <p className="font-mono text-xs uppercase tracking-wider text-text-muted mb-2.5">
-              Skill Weights Used in Readiness Score
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {SKILL_KEYS.map((k) => (
+          <div className="space-y-2.5">
+            {career.requiredSkills.map((req) => {
+              const def = SKILL_MAP[req.skillId];
+              const current = state.profile.skills[req.skillId] ?? 0;
+              return (
                 <div
-                  key={k}
-                  className="flex items-center justify-between rounded-lg bg-bg border border-border px-3 py-1.5 text-xs"
+                  key={req.skillId}
+                  className="flex items-center justify-between rounded-xl border border-border bg-bg px-3.5 py-2.5 text-xs"
                 >
-                  <span className="text-text-muted truncate">{SKILL_LABELS[k]}</span>
-                  <span className="font-mono font-semibold text-accent">
-                    {career.skillWeights[k]}%
+                  <div>
+                    <p className="font-semibold text-text">{def.label}</p>
+                    <p className="font-mono text-[11px] text-text-muted">
+                      Weight: {req.weight}% • Your rating: {current}/5
+                    </p>
+                  </div>
+                  <span className="rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1 font-mono text-xs text-primary-light">
+                    Req: {req.requiredLevel}/5
                   </span>
                 </div>
-              ))}
-            </div>
+              );
+            })}
           </div>
         </div>
 
-        <div className="space-y-6">
+        <div className="space-y-5">
           <div className="chip-card p-6 space-y-3">
             <div className="flex items-center gap-2">
-              <BookOpen className="h-5 w-5 text-accent" />
-              <h2 className="font-heading text-lg font-semibold text-text">
-                Required Core Subjects
-              </h2>
+              <BookOpen className="h-5 w-5 text-primary" />
+              <h2 className="font-heading text-lg font-semibold text-text">Academic Subjects</h2>
             </div>
-            <ul className="space-y-2">
-              {career.requiredSubjects.map((subj) => (
-                <li key={subj} className="flex items-start gap-2.5 text-sm text-text-muted">
-                  <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
-                  <span>{subj}</span>
+            <ul className="space-y-1.5">
+              {career.academicSubjects.map((s) => (
+                <li key={s} className="text-sm text-text-muted flex items-center gap-2">
+                  <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                  {s}
                 </li>
               ))}
             </ul>
           </div>
 
-          <div className="chip-card p-6 space-y-3">
+          <div className="chip-card p-6 space-y-4">
             <div className="flex items-center gap-2">
-              <Wrench className="h-5 w-5 text-warning" />
+              <Code2 className="h-5 w-5 text-primary" />
               <h2 className="font-heading text-lg font-semibold text-text">
-                Recommended Tools & Simulators
+                Programming Languages &amp; Industry Tools
               </h2>
             </div>
             <div className="flex flex-wrap gap-2">
-              {career.recommendedTools.map((tool) => (
+              {career.programmingLanguages.map((lang) => (
+                <span
+                  key={lang}
+                  className="rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-1 font-mono text-xs text-primary-light"
+                >
+                  {lang}
+                </span>
+              ))}
+              {career.industryTools.map((tool) => (
                 <span
                   key={tool}
-                  className="rounded-xl border border-border bg-bg px-3 py-1.5 text-xs font-medium text-text"
+                  className="inline-flex items-center gap-1 rounded-lg border border-border bg-bg px-2.5 py-1 text-xs text-text"
                 >
-                  {tool}
+                  <Wrench className="h-3 w-3 text-text-muted" /> {tool}
                 </span>
               ))}
             </div>
@@ -202,73 +211,89 @@ export const CareerDetailsPage: React.FC = () => {
         </div>
       </section>
 
-      {/* Learning Sequence & Project Ideas */}
+      {/* Recommended Projects & Resources */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="chip-card p-6 space-y-4">
-          <div className="flex items-center gap-2">
-            <ListOrdered className="h-5 w-5 text-success" />
-            <h2 className="font-heading text-lg font-semibold text-text">
-              Recommended Learning Sequence
-            </h2>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <FolderKanban className="h-5 w-5 text-primary" />
+              <h2 className="font-heading text-lg font-semibold text-text">
+                Recommended Projects
+              </h2>
+            </div>
+            <Link to="/projects" className="text-xs font-semibold text-primary hover:underline">
+              All Projects →
+            </Link>
           </div>
-          <ol className="space-y-3">
-            {career.learningSequence.map((step, idx) => (
-              <li key={step} className="flex items-start gap-3">
-                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/15 border border-primary/40 font-mono text-xs font-bold text-primary">
-                  {idx + 1}
-                </span>
-                <span className="text-sm text-text pt-0.5">{step}</span>
-              </li>
+          <div className="space-y-2.5">
+            {careerProjects.map((p) => (
+              <div key={p.id} className="rounded-xl border border-border bg-bg p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-text">{p.title}</p>
+                  <span className="font-mono text-[11px] text-primary-light">{p.difficulty}</span>
+                </div>
+                <p className="mt-1 text-xs text-text-muted">{p.overview}</p>
+              </div>
             ))}
-          </ol>
+          </div>
         </div>
 
         <div className="chip-card p-6 space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <FolderKanban className="h-5 w-5 text-warning" />
+              <BookOpen className="h-5 w-5 text-primary" />
               <h2 className="font-heading text-lg font-semibold text-text">
-                Recommended Project Ideas
+                Curated Learning Resources
               </h2>
             </div>
-            <Link to="/projects" className="text-xs font-medium text-primary hover:underline">
-              Open Project Explorer →
+            <Link to="/resources" className="text-xs font-semibold text-primary hover:underline">
+              Library →
             </Link>
           </div>
-          <div className="space-y-3">
-            {careerProjects.map((proj) => (
-              <div key={proj.id} className="rounded-xl border border-border bg-bg p-3.5">
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-sm font-semibold text-text">{proj.title}</p>
-                  <span className="rounded-md border border-border px-2 py-0.5 font-mono text-[11px] text-accent">
-                    {proj.difficulty}
-                  </span>
-                </div>
-                <p className="mt-1 text-xs text-text-muted line-clamp-2">{proj.description}</p>
+          <div className="space-y-2.5">
+            {careerResources.map((r) => (
+              <div key={r.id} className="rounded-xl border border-border bg-bg p-3.5">
+                <p className="text-sm font-semibold text-text">{r.name}</p>
+                <p className="mt-0.5 font-mono text-[11px] text-primary-light">
+                  {r.category} • {r.resourceType}
+                </p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* Career Opportunities */}
-      <section className="chip-card p-6 space-y-4">
-        <div className="flex items-center gap-2">
-          <Briefcase className="h-5 w-5 text-primary" />
-          <h2 className="font-heading text-lg font-semibold text-text">
-            Career Opportunities & Entry Roles
-          </h2>
+      {/* Internship Prep & Progression */}
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="chip-card p-6 space-y-3">
+          <div className="flex items-center gap-2">
+            <Briefcase className="h-5 w-5 text-primary" />
+            <h2 className="font-heading text-lg font-semibold text-text">
+              Internship Preparation Focus
+            </h2>
+          </div>
+          <ul className="space-y-2">
+            {career.internshipPreparation.map((tip) => (
+              <li key={tip} className="text-sm text-text-muted flex items-start gap-2">
+                <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-success shrink-0" />
+                <span>{tip}</span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {career.careerOpportunities.map((opp) => (
-            <div key={opp} className="rounded-xl border border-border bg-bg p-3.5">
-              <p className="text-sm font-medium text-text">{opp}</p>
-              <p className="mt-1 font-mono text-[11px] text-text-muted">Semiconductor Track</p>
-            </div>
+
+        <div className="chip-card p-6 space-y-3">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="h-5 w-5 text-primary" />
+            <h2 className="font-heading text-lg font-semibold text-text">Career Progression</h2>
+          </div>
+          {career.careerProgression.map((prog) => (
+            <p key={prog} className="rounded-xl border border-border bg-bg p-4 text-sm text-text">
+              {prog}
+            </p>
           ))}
         </div>
       </section>
     </motion.div>
   );
 };
-
